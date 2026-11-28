@@ -1,0 +1,14 @@
+sessions/
+logs/
+cron/output/
+cache/
+*.db
+*.db-wal
+*.db-shm
+gateway.pid
+gateway.lock
+pairing
+.env
+auth.json
+auth.lock
+state/

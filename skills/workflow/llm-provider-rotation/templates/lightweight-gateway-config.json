@@ -1,0 +1,27 @@
+{
+  "gateway_key": "gwk-local-multigw-001",
+  "port": 20129,
+  "upstreams": [
+    {
+      "name": "Gemini",
+      "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
+      "api_key": "<gemini-api-key>",
+      "model": "gemini-3-flash-preview",
+      "enabled": true
+    },
+    {
+      "name": "OpenRouter",
+      "base_url": "https://openrouter.ai/api/v1",
+      "api_key": "<sk-or-v1-...>",
+      "model": "openrouter/auto:free",
+      "enabled": true
+    },
+    {
+      "name": "Anthropic",
+      "base_url": "https://api.anthropic.com/v1",
+      "api_key": "<sk-ant-...>",
+      "model": "claude-3-5-sonnet-20241022",
+      "enabled": true
+    }
+  ]
+}
