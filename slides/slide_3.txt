@@ -1,0 +1,2 @@
+2. Memori Cerdas
+YantrikDB: Self-tuning, contradiction tracking.

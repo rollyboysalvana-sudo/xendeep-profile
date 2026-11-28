@@ -28,11 +28,12 @@ import urllib.request
 BASE_URL = "http://localhost:20128/v1"
 CONFIG_PATH = os.path.expanduser("~/.hermes/profiles/xendeep/config.yaml")
 STATE_PATH = os.path.expanduser("~/.hermes/profiles/xendeep/state/penjaga-token.json")
+REBUILD_STATE_PATH = os.path.expanduser("~/.hermes/profiles/xendeep/state/rebuild-mycombo.json")
 HERMES_BIN = "/opt/hermes-agent/bin/hermes"
 
 TEST_PROMPT = "Ibu kota Indonesia? Jawab singkat."
 TEST_MAX_TOKENS = 20
-TIMEOUT = 25
+TIMEOUT = 60
 
 # Berapa kali gagal berturut-turut sebelum switch (anti noise)
 FAIL_THRESHOLD = 2
@@ -42,17 +43,17 @@ RETRY_PROMOTE_AFTER = 1800
 MAX_WAIT_RESET = 7200  # 2 jam
 # Berapa lama cooldown setelah switch (anti oscillate)
 COOLDOWN = 900  # 15 menit
+# Rebuild My-Combo interval (detik) - 6 jam
+REBUILD_INTERVAL = 21600
 
 # Prioritas: tercepat -> terlambat
+# HANYA model yang benar-benar tersedia via active connections (openrouter, kilocode)
+# My-Combo sudah di-rebuild otomatis berisi free models dari provider aktif
 PRIORITY = [
-    "gemini/gemini-3.5-flash-lite",
-    "gemini/gemini-3-flash-preview",
-    "cbai/deepseek-v4.1-flash",
-    "combo-programming",
-    "cbai/glm-5.2",
-    "cbai/minimax-m3",
-    "1Codebuddy",
     "My-Combo",
+    "combo-programming",
+    "combo-safe",
+    "combo-free",
 ]
 
 # Model yang JOBS di gateway saat ini (ag/* & openrouter free sudah 429/timeout)
@@ -108,6 +109,7 @@ def get_api_key():
 def parse_response(raw):
     """Handle JSON plain dan SSE streaming."""
     raw = raw.strip()
+    # SSE streaming: multiple "data: {...}" lines
     if raw.startswith("data:"):
         text = ""
         for line in raw.split("\n"):
@@ -124,9 +126,50 @@ def parse_response(raw):
             ch = (obj.get("choices") or [{}])[0]
             text += (ch.get("delta") or {}).get("content") or ""
         return text
-    body = json.loads(raw)
-    msg = (body.get("choices") or [{}])[0].get("message", {}) or {}
-    return msg.get("content") or ""
+    # Plain JSON (non-streaming) - but 9router sometimes appends "data: [DONE]"
+    # Try to extract first valid JSON object
+    try:
+        body = json.loads(raw)
+        msg = (body.get("choices") or [{}])[0].get("message", {}) or {}
+        return msg.get("content") or ""
+    except json.JSONDecodeError:
+        # Fallback: find first complete JSON object in the response
+        # 9router returns JSON + "data: [DONE]\n\n"
+        text = ""
+        # Try to find JSON object boundaries
+        brace_count = 0
+        start_idx = -1
+        for i, ch in enumerate(raw):
+            if ch == '{':
+                if brace_count == 0:
+                    start_idx = i
+                brace_count += 1
+            elif ch == '}':
+                brace_count -= 1
+                if brace_count == 0 and start_idx != -1:
+                    # Found complete JSON object
+                    try:
+                        obj = json.loads(raw[start_idx:i+1])
+                        msg = (obj.get("choices") or [{}])[0].get("message", {}) or {}
+                        text = msg.get("content") or ""
+                        break
+                    except Exception:
+                        continue
+        if text:
+            return text
+        # Last resort: line by line
+        for line in raw.split("\n"):
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                obj = json.loads(line)
+                ch = (obj.get("choices") or [{}])[0]
+                text += (ch.get("delta") or {}).get("content") or ""
+                text += (ch.get("message") or {}).get("content") or ""
+            except Exception:
+                continue
+        return text
 
 
 def test_model(model, api_key):
@@ -221,6 +264,37 @@ def main():
     state.setdefault("switched_at", 0)
     state.setdefault("last_switch_from", None)
     state.setdefault("last_switch_reason", None)
+
+    # ---- 0. Periodic My-Combo rebuild (every 6h)
+    rebuild_state = {}
+    try:
+        with open(REBUILD_STATE_PATH) as f:
+            rebuild_state = json.load(f)
+    except Exception:
+        pass
+    last_rebuild = rebuild_state.get("last_rebuild", 0)
+    if (time.time() - last_rebuild) >= REBUILD_INTERVAL:
+        if VERBOSE:
+            print("REBUILD: 6h lewat, menjalankan rebuild_mycombo.py...")
+        import subprocess
+        result = subprocess.run(
+            ["python3", "/root/.hermes/profiles/xendeep/scripts/rebuild_mycombo.py"],
+            capture_output=True, text=True, timeout=120
+        )
+        if result.returncode == 0:
+            rebuild_state["last_rebuild"] = time.time()
+            try:
+                os.makedirs(os.path.dirname(REBUILD_STATE_PATH), exist_ok=True)
+                tmp = REBUILD_STATE_PATH + ".tmp"
+                with open(tmp, "w") as f:
+                    json.dump(rebuild_state, f, indent=2)
+                os.replace(tmp, REBUILD_STATE_PATH)
+            except Exception as e:
+                log(f"rebuild state save failed: {e}")
+            if VERBOSE:
+                print(f"REBUILD OK: {result.stdout.strip()}")
+        else:
+            log(f"REBUILD FAILED: {result.stderr.strip()}")
 
     # ---- 1. Test model default saat ini
     ok, dt, text, err, retry_after = test_model(current, api_key)

@@ -1,0 +1,1156 @@
+{
+  "canonical_models": {
+    "nvidia/nemotron-3-ultra-550b-a55b:free": [
+      {
+        "provider": "kc",
+        "full_model": "kc/nvidia/nemotron-3-ultra-550b-a55b:free",
+        "combo": "My-Combo"
+      },
+      {
+        "provider": "openrouter",
+        "full_model": "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
+        "combo": "My-Combo"
+      },
+      {
+        "provider": "cl",
+        "full_model": "cl/nvidia/nemotron-3-ultra-550b-a55b:free",
+        "combo": "combo-free"
+      },
+      {
+        "provider": "openrouter",
+        "full_model": "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
+        "combo": "combo-free"
+      },
+      {
+        "provider": "openrouter",
+        "full_model": "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
+        "combo": "lowcombo"
+      }
+    ],
+    "particle-ai/particle-1:free": [
+      {
+        "provider": "openrouter",
+        "full_model": "openrouter/particle-ai/particle-1:free",
+        "combo": "My-Combo"
+      },
+      {
+        "provider": "openrouter",
+        "full_model": "openrouter/particle-ai/particle-1:free",
+        "combo": "combo-free"
+      },
+      {
+        "provider": "openrouter",
+        "full_model": "openrouter/particle-ai/particle-1:free",
+        "combo": "lowcombo"
+      }
+    ],
+    "baidu/ernie-5.5-flash-preview:free": [
+      {
+        "provider": "openrouter",
+        "full_model": "openrouter/baidu/ernie-5.5-flash-preview:free",
+        "combo": "My-Combo"
+      },
+      {
+        "provider": "kc",
+        "full_model": "kc/baidu/ernie-5.5-flash-preview:free",
+        "combo": "My-Combo"
+      },
+      {
+        "provider": "cl",
+        "full_model": "cl/baidu/ernie-5.5-flash-preview:free",
+        "combo": "combo-free"
+      },
+      {
+        "provider": "openrouter",
+        "full_model": "openrouter/baidu/ernie-5.5-flash-preview:free",
+        "combo": "combo-free"
+      },
+      {
+        "provider": "openrouter",
+        "full_model": "openrouter/baidu/ernie-5.5-flash-preview:free",
+        "combo": "lowcombo"
+      }
+    ],
+    "nvidia/nemotron-3.5-lightning:free": [
+      {
+        "provider": "openrouter",
+        "full_model": "openrouter/nvidia/nemotron-3.5-lightning:free",
+        "combo": "My-Combo"
+      },
+      {
+        "provider": "kc",
+        "full_model": "kc/nvidia/nemotron-3.5-lightning:free",
+        "combo": "My-Combo"
+      },
+      {
+        "provider": "cl",
+        "full_model": "cl/nvidia/nemotron-3.5-lightning:free",
+        "combo": "combo-free"
+      },
+      {
+        "provider": "openrouter",
+        "full_model": "openrouter/nvidia/nemotron-3.5-lightning:free",
+        "combo": "combo-free"
+      },
+      {
+        "provider": "openrouter",
+        "full_model": "openrouter/nvidia/nemotron-3.5-lightning:free",
+        "combo": "lowcombo"
+      }
+    ],
+    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free": [
+      {
+        "provider": "openrouter",
+        "full_model": "openrouter/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+        "combo": "My-Combo"
+      },
+      {
+        "provider": "kc",
+        "full_model": "kc/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+        "combo": "My-Combo"
+      },
+      {
+        "provider": "cl",
+        "full_model": "cl/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+        "combo": "combo-free"
+      },
+      {
+        "provider": "openrouter",
+        "full_model": "openrouter/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+        "combo": "combo-free"
+      },
+      {
+        "provider": "openrouter",
+        "full_model": "openrouter/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+        "combo": "lowcombo"
+      }
+    ],
+    "liquid/lfm-3-1.7b:free": [
+      {
+        "provider": "openrouter",
+        "full_model": "openrouter/liquid/lfm-3-1.7b:free",
+        "combo": "My-Combo"
+      },
+      {
+        "provider": "kc",
+        "full_model": "kc/liquid/lfm-3-1.7b:free",
+        "combo": "My-Combo"
+      },
+      {
+        "provider": "openrouter",
+        "full_model": "openrouter/liquid/lfm-3-1.7b:free",
+        "combo": "combo-free"
+      },
+      {
+        "provider": "openrouter",
+        "full_model": "openrouter/liquid/lfm-3-1.7b:free",
+        "combo": "FreeCombo"
+      }
+    ],
+    "openrouter/free": [
+      {
+        "provider": "openrouter",
+        "full_model": "openrouter/openrouter/free",
+        "combo": "My-Combo"
+      },
+      {
+        "provider": "openrouter",
+        "full_model": "openrouter/openrouter/free",
+        "combo": "combo-free"
+      },
+      {
+        "provider": "openrouter",
+        "full_model": "openrouter/openrouter/free",
+        "combo": "lowcombo"
+      }
+    ],
+    "nvidia/nemotron-3.5-super-vl:free": [
+      {
+        "provider": "kc",
+        "full_model": "kc/nvidia/nemotron-3.5-super-vl:free",
+        "combo": "My-Combo"
+      },
+      {
+        "provider": "cl",
+        "full_model": "cl/nvidia/nemotron-3.5-super-vl:free",
+        "combo": "combo-free"
+      }
+    ],
+    "recursive/flint-v1.0:free": [
+      {
+        "provider": "kc",
+        "full_model": "kc/recursive/flint-v1.0:free",
+        "combo": "My-Combo"
+      }
+    ],
+    "inclusionai/ling-3.2-flash:free": [
+      {
+        "provider": "kc",
+        "full_model": "kc/inclusionai/ling-3.2-flash:free",
+        "combo": "My-Combo"
+      },
+      {
+        "provider": "cl",
+        "full_model": "cl/inclusionai/ling-3.2-flash:free",
+        "combo": "combo-free"
+      },
+      {
+        "provider": "openrouter",
+        "full_model": "openrouter/inclusionai/ling-3.2-flash:free",
+        "combo": "combo-text"
+      }
+    ],
+    "reflection/beam-free": [
+      {
+        "provider": "kc",
+        "full_model": "kc/reflection/beam-free",
+        "combo": "My-Combo"
+      }
+    ],
+    "big-pickle": [
+      {
+        "provider": "oc",
+        "full_model": "oc/big-pickle",
+        "combo": "My-Combo"
+      },
+      {
+        "provider": "oc",
+        "full_model": "oc/big-pickle",
+        "combo": "combo-programming"
+      },
+      {
+        "provider": "oc",
+        "full_model": "oc/big-pickle",
+        "combo": "lowcombo"
+      },
+      {
+        "provider": "oc",
+        "full_model": "oc/big-pickle",
+        "combo": "001-Text"
+      }
+    ],
+    "mimo-v2.6-flash-free": [
+      {
+        "provider": "oc",
+        "full_model": "oc/mimo-v2.6-flash-free",
+        "combo": "My-Combo"
+      },
+      {
+        "provider": "oc",
+        "full_model": "oc/mimo-v2.6-flash-free",
+        "combo": "combo-free"
+      },
+      {
+        "provider": "oc",
+        "full_model": "oc/mimo-v2.6-flash-free",
+        "combo": "FreeCombo"
+      },
+      {
+        "provider": "oc",
+        "full_model": "oc/mimo-v2.6-flash-free",
+        "combo": "combo-text"
+      },
+      {
+        "provider": "oc",
+        "full_model": "oc/mimo-v2.6-flash-free",
+        "combo": "combo-programming"
+      },
+      {
+        "provider": "oc",
+        "full_model": "oc/mimo-v2.6-flash-free",
+        "combo": "combo-safe"
+      },
+      {
+        "provider": "oc",
+        "full_model": "oc/mimo-v2.6-flash-free",
+        "combo": "001-Text"
+      }
+    ],
+    "deepseek-v4.1-flash-free": [
+      {
+        "provider": "oc",
+        "full_model": "oc/deepseek-v4.1-flash-free",
+        "combo": "My-Combo"
+      },
+      {
+        "provider": "oc",
+        "full_model": "oc/deepseek-v4.1-flash-free",
+        "combo": "combo-free"
+      },
+      {
+        "provider": "oc",
+        "full_model": "oc/deepseek-v4.1-flash-free",
+        "combo": "FreeCombo"
+      },
+      {
+        "provider": "oc",
+        "full_model": "oc/deepseek-v4.1-flash-free",
+        "combo": "combo-text"
+      },
+      {
+        "provider": "oc",
+        "full_model": "oc/deepseek-v4.1-flash-free",
+        "combo": "combo-text"
+      },
+      {
+        "provider": "oc",
+        "full_model": "oc/deepseek-v4.1-flash-free",
+        "combo": "combo-programming"
+      },
+      {
+        "provider": "oc",
+        "full_model": "oc/deepseek-v4.1-flash-free",
+        "combo": "combo-safe"
+      },
+      {
+        "provider": "oc",
+        "full_model": "oc/deepseek-v4.1-flash-free",
+        "combo": "lowcombo"
+      },
+      {
+        "provider": "oc",
+        "full_model": "oc/deepseek-v4.1-flash-free",
+        "combo": "lowcombo"
+      },
+      {
+        "provider": "oc",
+        "full_model": "oc/deepseek-v4.1-flash-free",
+        "combo": "001-Text"
+      }
+    ],
+    "iceman-free": [
+      {
+        "provider": "oc",
+        "full_model": "oc/iceman-free",
+        "combo": "My-Combo"
+      },
+      {
+        "provider": "oc",
+        "full_model": "oc/iceman-free",
+        "combo": "combo-free"
+      },
+      {
+        "provider": "oc",
+        "full_model": "oc/iceman-free",
+        "combo": "combo-text"
+      },
+      {
+        "provider": "oc",
+        "full_model": "oc/iceman-free",
+        "combo": "combo-programming"
+      },
+      {
+        "provider": "oc",
+        "full_model": "oc/iceman-free",
+        "combo": "combo-safe"
+      },
+      {
+        "provider": "oc",
+        "full_model": "oc/iceman-free",
+        "combo": "lowcombo"
+      },
+      {
+        "provider": "oc",
+        "full_model": "oc/iceman-free",
+        "combo": "001-Text"
+      }
+    ],
+    "beam-free": [
+      {
+        "provider": "oc",
+        "full_model": "oc/beam-free",
+        "combo": "My-Combo"
+      },
+      {
+        "provider": "oc",
+        "full_model": "oc/beam-free",
+        "combo": "combo-free"
+      },
+      {
+        "provider": "oc",
+        "full_model": "oc/beam-free",
+        "combo": "combo-text"
+      },
+      {
+        "provider": "oc",
+        "full_model": "oc/beam-free",
+        "combo": "combo-programming"
+      },
+      {
+        "provider": "oc",
+        "full_model": "oc/beam-free",
+        "combo": "combo-safe"
+      },
+      {
+        "provider": "oc",
+        "full_model": "oc/beam-free",
+        "combo": "lowcombo"
+      },
+      {
+        "provider": "oc",
+        "full_model": "oc/beam-free",
+        "combo": "001-Text"
+      }
+    ],
+    "flint-40b-free": [
+      {
+        "provider": "oc",
+        "full_model": "oc/flint-40b-free",
+        "combo": "My-Combo"
+      },
+      {
+        "provider": "oc",
+        "full_model": "oc/flint-40b-free",
+        "combo": "combo-free"
+      },
+      {
+        "provider": "oc",
+        "full_model": "oc/flint-40b-free",
+        "combo": "combo-text"
+      },
+      {
+        "provider": "oc",
+        "full_model": "oc/flint-40b-free",
+        "combo": "combo-programming"
+      },
+      {
+        "provider": "oc",
+        "full_model": "oc/flint-40b-free",
+        "combo": "combo-safe"
+      },
+      {
+        "provider": "oc",
+        "full_model": "oc/flint-40b-free",
+        "combo": "lowcombo"
+      },
+      {
+        "provider": "oc",
+        "full_model": "oc/flint-40b-free",
+        "combo": "001-Text"
+      }
+    ],
+    "nemotron-3.5-super-vl-free": [
+      {
+        "provider": "oc",
+        "full_model": "oc/nemotron-3.5-super-vl-free",
+        "combo": "My-Combo"
+      },
+      {
+        "provider": "oc",
+        "full_model": "oc/nemotron-3.5-super-vl-free",
+        "combo": "combo-free"
+      },
+      {
+        "provider": "oc",
+        "full_model": "oc/nemotron-3.5-super-vl-free",
+        "combo": "FreeCombo"
+      },
+      {
+        "provider": "oc",
+        "full_model": "oc/nemotron-3.5-super-vl-free",
+        "combo": "combo-video"
+      },
+      {
+        "provider": "oc",
+        "full_model": "oc/nemotron-3.5-super-vl-free",
+        "combo": "combo-safe"
+      },
+      {
+        "provider": "oc",
+        "full_model": "oc/nemotron-3.5-super-vl-free",
+        "combo": "lowcombo"
+      },
+      {
+        "provider": "oc",
+        "full_model": "oc/nemotron-3.5-super-vl-free",
+        "combo": "001-Text"
+      }
+    ],
+    "jev-1.13-free": [
+      {
+        "provider": "oc",
+        "full_model": "oc/jev-1.13-free",
+        "combo": "My-Combo"
+      }
+    ],
+    "nemotron-3.5-lightning-free": [
+      {
+        "provider": "oc",
+        "full_model": "oc/nemotron-3.5-lightning-free",
+        "combo": "My-Combo"
+      },
+      {
+        "provider": "oc",
+        "full_model": "oc/nemotron-3.5-lightning-free",
+        "combo": "combo-free"
+      },
+      {
+        "provider": "oc",
+        "full_model": "oc/nemotron-3.5-lightning-free",
+        "combo": "combo-programming"
+      },
+      {
+        "provider": "oc",
+        "full_model": "oc/nemotron-3.5-lightning-free",
+        "combo": "combo-safe"
+      },
+      {
+        "provider": "oc",
+        "full_model": "oc/nemotron-3.5-lightning-free",
+        "combo": "001-Text"
+      }
+    ],
+    "hy4-flash-free": [
+      {
+        "provider": "oc",
+        "full_model": "oc/hy4-flash-free",
+        "combo": "My-Combo"
+      }
+    ],
+    "seaglass-alpha-free": [
+      {
+        "provider": "oc",
+        "full_model": "oc/seaglass-alpha-free",
+        "combo": "My-Combo"
+      }
+    ],
+    "google/gemma-4-31b-it:free": [
+      {
+        "provider": "cl",
+        "full_model": "cl/google/gemma-4-31b-it:free",
+        "combo": "combo-free"
+      }
+    ],
+    "google/gemma-4-26b-a4b-it:free": [
+      {
+        "provider": "cl",
+        "full_model": "cl/google/gemma-4-26b-a4b-it:free",
+        "combo": "combo-free"
+      }
+    ],
+    "muse-spark-1.2-contributor-free": [
+      {
+        "provider": "oc",
+        "full_model": "oc/muse-spark-1.2-contributor-free",
+        "combo": "combo-free"
+      }
+    ],
+    "muse-spark-1.3-contributor-free": [
+      {
+        "provider": "oc",
+        "full_model": "oc/muse-spark-1.3-contributor-free",
+        "combo": "combo-free"
+      }
+    ],
+    "union-alpha": [
+      {
+        "provider": "oc",
+        "full_model": "oc/union-alpha",
+        "combo": "combo-free"
+      },
+      {
+        "provider": "oc",
+        "full_model": "oc/union-alpha",
+        "combo": "combo-text"
+      }
+    ],
+    "gemini-3-flash-preview": [
+      {
+        "provider": "gemini",
+        "full_model": "gemini/gemini-3-flash-preview",
+        "combo": "combo-text"
+      },
+      {
+        "provider": "gemini",
+        "full_model": "gemini/gemini-3-flash-preview",
+        "combo": "combo-audio"
+      },
+      {
+        "provider": "gemini",
+        "full_model": "gemini/gemini-3-flash-preview",
+        "combo": "combo-video"
+      }
+    ],
+    "gemini-3.5-flash-lite": [
+      {
+        "provider": "gemini",
+        "full_model": "gemini/gemini-3.5-flash-lite",
+        "combo": "combo-text"
+      },
+      {
+        "provider": "gemini",
+        "full_model": "gemini/gemini-3.5-flash-lite",
+        "combo": "combo-audio"
+      },
+      {
+        "provider": "gemini",
+        "full_model": "gemini/gemini-3.5-flash-lite",
+        "combo": "combo-video"
+      }
+    ],
+    "gemini-3.6-flash": [
+      {
+        "provider": "gemini",
+        "full_model": "gemini/gemini-3.6-flash",
+        "combo": "combo-text"
+      },
+      {
+        "provider": "gemini",
+        "full_model": "gemini/gemini-3.6-flash",
+        "combo": "combo-audio"
+      },
+      {
+        "provider": "gemini",
+        "full_model": "gemini/gemini-3.6-flash",
+        "combo": "combo-video"
+      }
+    ],
+    "MiniMax-M3.1-Flash-Preview": [
+      {
+        "provider": "mmg",
+        "full_model": "mmg/MiniMax-M3.1-Flash-Preview",
+        "combo": "combo-text"
+      }
+    ],
+    "gemini-3.8-flash-medium": [
+      {
+        "provider": "ag",
+        "full_model": "ag/gemini-3.8-flash-medium",
+        "combo": "combo-text"
+      }
+    ],
+    "gemini-3.8-flash-low": [
+      {
+        "provider": "ag",
+        "full_model": "ag/gemini-3.8-flash-low",
+        "combo": "combo-text"
+      }
+    ],
+    "gemini-3.8-flash-high": [
+      {
+        "provider": "ag",
+        "full_model": "ag/gemini-3.8-flash-high",
+        "combo": "combo-text"
+      }
+    ],
+    "gemini-3.8-flash": [
+      {
+        "provider": "ag",
+        "full_model": "ag/gemini-3.8-flash",
+        "combo": "combo-text"
+      }
+    ],
+    "gemini-3.7-flash-medium": [
+      {
+        "provider": "ag",
+        "full_model": "ag/gemini-3.7-flash-medium",
+        "combo": "combo-text"
+      }
+    ],
+    "gemini-3.7-flash-low": [
+      {
+        "provider": "ag",
+        "full_model": "ag/gemini-3.7-flash-low",
+        "combo": "combo-text"
+      }
+    ],
+    "gemini-3.7-flash-high": [
+      {
+        "provider": "ag",
+        "full_model": "ag/gemini-3.7-flash-high",
+        "combo": "combo-text"
+      }
+    ],
+    "gemini-3.6-flash-medium": [
+      {
+        "provider": "ag",
+        "full_model": "ag/gemini-3.6-flash-medium",
+        "combo": "combo-text"
+      }
+    ],
+    "google/lyria-3-clip-preview": [
+      {
+        "provider": "openrouter",
+        "full_model": "openrouter/google/lyria-3-clip-preview",
+        "combo": "combo-audio"
+      },
+      {
+        "provider": "openrouter",
+        "full_model": "openrouter/google/lyria-3-clip-preview",
+        "combo": "combo-video"
+      }
+    ],
+    "google/lyria-3-pro-preview": [
+      {
+        "provider": "openrouter",
+        "full_model": "openrouter/google/lyria-3-pro-preview",
+        "combo": "combo-audio"
+      }
+    ],
+    "gemini-4-neon-xhigh": [
+      {
+        "provider": "ag",
+        "full_model": "ag/gemini-4-neon-xhigh",
+        "combo": "combo-audio"
+      },
+      {
+        "provider": "ag",
+        "full_model": "ag/gemini-4-neon-xhigh",
+        "combo": "combo-video"
+      }
+    ],
+    "gemini-4-neon-medium": [
+      {
+        "provider": "ag",
+        "full_model": "ag/gemini-4-neon-medium",
+        "combo": "combo-audio"
+      },
+      {
+        "provider": "ag",
+        "full_model": "ag/gemini-4-neon-medium",
+        "combo": "combo-video"
+      }
+    ],
+    "gemini-4-neon-low": [
+      {
+        "provider": "ag",
+        "full_model": "ag/gemini-4-neon-low",
+        "combo": "combo-audio"
+      },
+      {
+        "provider": "ag",
+        "full_model": "ag/gemini-4-neon-low",
+        "combo": "combo-video"
+      }
+    ],
+    "gemini-4-neon-high": [
+      {
+        "provider": "ag",
+        "full_model": "ag/gemini-4-neon-high",
+        "combo": "combo-audio"
+      },
+      {
+        "provider": "ag",
+        "full_model": "ag/gemini-4-neon-high",
+        "combo": "combo-video"
+      }
+    ],
+    "gemini-4-neon": [
+      {
+        "provider": "ag",
+        "full_model": "ag/gemini-4-neon",
+        "combo": "combo-audio"
+      },
+      {
+        "provider": "ag",
+        "full_model": "ag/gemini-4-neon",
+        "combo": "combo-video"
+      }
+    ],
+    "gemini-4-hydrogen-xhigh": [
+      {
+        "provider": "ag",
+        "full_model": "ag/gemini-4-hydrogen-xhigh",
+        "combo": "combo-audio"
+      },
+      {
+        "provider": "ag",
+        "full_model": "ag/gemini-4-hydrogen-xhigh",
+        "combo": "combo-video"
+      }
+    ],
+    "gemini-4-hydrogen-medium": [
+      {
+        "provider": "ag",
+        "full_model": "ag/gemini-4-hydrogen-medium",
+        "combo": "combo-audio"
+      },
+      {
+        "provider": "ag",
+        "full_model": "ag/gemini-4-hydrogen-medium",
+        "combo": "combo-video"
+      }
+    ],
+    "gemini-4-hydrogen-low": [
+      {
+        "provider": "ag",
+        "full_model": "ag/gemini-4-hydrogen-low",
+        "combo": "combo-audio"
+      },
+      {
+        "provider": "ag",
+        "full_model": "ag/gemini-4-hydrogen-low",
+        "combo": "combo-video"
+      }
+    ],
+    "gemini-4-hydrogen-high": [
+      {
+        "provider": "ag",
+        "full_model": "ag/gemini-4-hydrogen-high",
+        "combo": "combo-audio"
+      },
+      {
+        "provider": "ag",
+        "full_model": "ag/gemini-4-hydrogen-high",
+        "combo": "combo-video"
+      }
+    ],
+    "gemini-4-hydrogen": [
+      {
+        "provider": "ag",
+        "full_model": "ag/gemini-4-hydrogen",
+        "combo": "combo-audio"
+      },
+      {
+        "provider": "ag",
+        "full_model": "ag/gemini-4-hydrogen",
+        "combo": "combo-video"
+      }
+    ],
+    "glm-5.2": [
+      {
+        "provider": "cbai",
+        "full_model": "cbai/glm-5.2",
+        "combo": "combo-programming"
+      },
+      {
+        "provider": "cbai",
+        "full_model": "cbai/glm-5.2",
+        "combo": "1Codebuddy"
+      }
+    ],
+    "glm-5.1": [
+      {
+        "provider": "cbai",
+        "full_model": "cbai/glm-5.1",
+        "combo": "combo-programming"
+      },
+      {
+        "provider": "cbai",
+        "full_model": "cbai/glm-5.1",
+        "combo": "1Codebuddy"
+      }
+    ],
+    "kimi-k2.7": [
+      {
+        "provider": "cbai",
+        "full_model": "cbai/kimi-k2.7",
+        "combo": "combo-programming"
+      },
+      {
+        "provider": "cbai",
+        "full_model": "cbai/kimi-k2.7",
+        "combo": "1Codebuddy"
+      }
+    ],
+    "kimi-k2.6": [
+      {
+        "provider": "cbai",
+        "full_model": "cbai/kimi-k2.6",
+        "combo": "combo-programming"
+      },
+      {
+        "provider": "cbai",
+        "full_model": "cbai/kimi-k2.6",
+        "combo": "1Codebuddy"
+      }
+    ],
+    "kimi-k2.5": [
+      {
+        "provider": "cbai",
+        "full_model": "cbai/kimi-k2.5",
+        "combo": "combo-programming"
+      },
+      {
+        "provider": "cbai",
+        "full_model": "cbai/kimi-k2.5",
+        "combo": "1Codebuddy"
+      }
+    ],
+    "deepseek-v4.1-flash": [
+      {
+        "provider": "cbai",
+        "full_model": "cbai/deepseek-v4.1-flash",
+        "combo": "combo-programming"
+      },
+      {
+        "provider": "cbai",
+        "full_model": "cbai/deepseek-v4.1-flash",
+        "combo": "1Codebuddy"
+      }
+    ],
+    "minimax-m3": [
+      {
+        "provider": "cbai",
+        "full_model": "cbai/minimax-m3",
+        "combo": "combo-programming"
+      },
+      {
+        "provider": "cbai",
+        "full_model": "cbai/minimax-m3",
+        "combo": "1Codebuddy"
+      }
+    ],
+    "tencent/hy4-flash:free": [
+      {
+        "provider": "nous",
+        "full_model": "nous/tencent/hy4-flash:free",
+        "combo": "lowcombo"
+      },
+      {
+        "provider": "nous",
+        "full_model": "nous/tencent/hy4-flash:free",
+        "combo": "001-Text"
+      }
+    ],
+    "deepseek-v4-pro": [
+      {
+        "provider": "cbai",
+        "full_model": "cbai/deepseek-v4-pro",
+        "combo": "1Codebuddy"
+      }
+    ],
+    "deepseek-v3-2-volc": [
+      {
+        "provider": "cbai",
+        "full_model": "cbai/deepseek-v3-2-volc",
+        "combo": "1Codebuddy"
+      }
+    ],
+    "hy3-preview": [
+      {
+        "provider": "cbai",
+        "full_model": "cbai/hy3-preview",
+        "combo": "1Codebuddy"
+      }
+    ],
+    "glm-5.0-turbo": [
+      {
+        "provider": "cbai",
+        "full_model": "cbai/glm-5.0-turbo",
+        "combo": "1Codebuddy"
+      }
+    ],
+    "glm-4.7": [
+      {
+        "provider": "cbai",
+        "full_model": "cbai/glm-4.7",
+        "combo": "1Codebuddy"
+      }
+    ],
+    "minimax-m2.7": [
+      {
+        "provider": "cbai",
+        "full_model": "cbai/minimax-m2.7",
+        "combo": "1Codebuddy"
+      }
+    ],
+    "glm-5.0": [
+      {
+        "provider": "cbai",
+        "full_model": "cbai/glm-5.0",
+        "combo": "1Codebuddy"
+      }
+    ],
+    "glm-5v-turbo": [
+      {
+        "provider": "cbai",
+        "full_model": "cbai/glm-5v-turbo",
+        "combo": "1Codebuddy"
+      }
+    ]
+  },
+  "my_combo": [
+    "kc/nvidia/nemotron-3-ultra-550b-a55b:free",
+    "openrouter/particle-ai/particle-1:free",
+    "openrouter/baidu/ernie-5.5-flash-preview:free",
+    "openrouter/nvidia/nemotron-3.5-lightning:free",
+    "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
+    "openrouter/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+    "openrouter/liquid/lfm-3-1.7b:free",
+    "openrouter/openrouter/free",
+    "kc/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+    "kc/baidu/ernie-5.5-flash-preview:free",
+    "kc/nvidia/nemotron-3.5-lightning:free",
+    "kc/nvidia/nemotron-3.5-super-vl:free",
+    "kc/liquid/lfm-3-1.7b:free",
+    "kc/recursive/flint-v1.0:free",
+    "kc/inclusionai/ling-3.2-flash:free",
+    "kc/reflection/beam-free",
+    "oc/big-pickle",
+    "oc/mimo-v2.6-flash-free",
+    "oc/deepseek-v4.1-flash-free",
+    "oc/iceman-free",
+    "oc/beam-free",
+    "oc/flint-40b-free",
+    "oc/nemotron-3.5-super-vl-free",
+    "oc/jev-1.13-free",
+    "oc/nemotron-3.5-lightning-free",
+    "oc/hy4-flash-free",
+    "oc/seaglass-alpha-free"
+  ],
+  "summary_by_provider": {
+    "kc": {
+      "models": [
+        "baidu/ernie-5.5-flash-preview:free",
+        "inclusionai/ling-3.2-flash:free",
+        "liquid/lfm-3-1.7b:free",
+        "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+        "nvidia/nemotron-3-ultra-550b-a55b:free",
+        "nvidia/nemotron-3.5-lightning:free",
+        "nvidia/nemotron-3.5-super-vl:free",
+        "recursive/flint-v1.0:free",
+        "reflection/beam-free"
+      ],
+      "combos": [
+        "My-Combo"
+      ]
+    },
+    "openrouter": {
+      "models": [
+        "baidu/ernie-5.5-flash-preview:free",
+        "google/lyria-3-clip-preview",
+        "google/lyria-3-pro-preview",
+        "inclusionai/ling-3.2-flash:free",
+        "liquid/lfm-3-1.7b:free",
+        "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+        "nvidia/nemotron-3-ultra-550b-a55b:free",
+        "nvidia/nemotron-3.5-lightning:free",
+        "openrouter/free",
+        "particle-ai/particle-1:free"
+      ],
+      "combos": [
+        "FreeCombo",
+        "My-Combo",
+        "combo-audio",
+        "combo-free",
+        "combo-text",
+        "combo-video",
+        "lowcombo"
+      ]
+    },
+    "cl": {
+      "models": [
+        "baidu/ernie-5.5-flash-preview:free",
+        "google/gemma-4-26b-a4b-it:free",
+        "google/gemma-4-31b-it:free",
+        "inclusionai/ling-3.2-flash:free",
+        "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+        "nvidia/nemotron-3-ultra-550b-a55b:free",
+        "nvidia/nemotron-3.5-lightning:free",
+        "nvidia/nemotron-3.5-super-vl:free"
+      ],
+      "combos": [
+        "combo-free"
+      ]
+    },
+    "oc": {
+      "models": [
+        "beam-free",
+        "big-pickle",
+        "deepseek-v4.1-flash-free",
+        "flint-40b-free",
+        "hy4-flash-free",
+        "iceman-free",
+        "jev-1.13-free",
+        "mimo-v2.6-flash-free",
+        "muse-spark-1.2-contributor-free",
+        "muse-spark-1.3-contributor-free",
+        "nemotron-3.5-lightning-free",
+        "nemotron-3.5-super-vl-free",
+        "seaglass-alpha-free",
+        "union-alpha"
+      ],
+      "combos": [
+        "001-Text",
+        "FreeCombo",
+        "My-Combo",
+        "combo-free",
+        "combo-programming",
+        "combo-safe",
+        "combo-text",
+        "combo-video",
+        "lowcombo"
+      ]
+    },
+    "gemini": {
+      "models": [
+        "gemini-3-flash-preview",
+        "gemini-3.5-flash-lite",
+        "gemini-3.6-flash"
+      ],
+      "combos": [
+        "combo-audio",
+        "combo-text",
+        "combo-video"
+      ]
+    },
+    "mmg": {
+      "models": [
+        "MiniMax-M3.1-Flash-Preview"
+      ],
+      "combos": [
+        "combo-text"
+      ]
+    },
+    "ag": {
+      "models": [
+        "gemini-3.6-flash-medium",
+        "gemini-3.7-flash-high",
+        "gemini-3.7-flash-low",
+        "gemini-3.7-flash-medium",
+        "gemini-3.8-flash",
+        "gemini-3.8-flash-high",
+        "gemini-3.8-flash-low",
+        "gemini-3.8-flash-medium",
+        "gemini-4-hydrogen",
+        "gemini-4-hydrogen-high",
+        "gemini-4-hydrogen-low",
+        "gemini-4-hydrogen-medium",
+        "gemini-4-hydrogen-xhigh",
+        "gemini-4-neon",
+        "gemini-4-neon-high",
+        "gemini-4-neon-low",
+        "gemini-4-neon-medium",
+        "gemini-4-neon-xhigh"
+      ],
+      "combos": [
+        "combo-audio",
+        "combo-text",
+        "combo-video"
+      ]
+    },
+    "cbai": {
+      "models": [
+        "deepseek-v3-2-volc",
+        "deepseek-v4-pro",
+        "deepseek-v4.1-flash",
+        "glm-4.7",
+        "glm-5.0",
+        "glm-5.0-turbo",
+        "glm-5.1",
+        "glm-5.2",
+        "glm-5v-turbo",
+        "hy3-preview",
+        "kimi-k2.5",
+        "kimi-k2.6",
+        "kimi-k2.7",
+        "minimax-m2.7",
+        "minimax-m3"
+      ],
+      "combos": [
+        "1Codebuddy",
+        "combo-programming"
+      ]
+    },
+    "nous": {
+      "models": [
+        "tencent/hy4-flash:free"
+      ],
+      "combos": [
+        "001-Text",
+        "lowcombo"
+      ]
+    }
+  }
+}
