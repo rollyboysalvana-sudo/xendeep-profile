@@ -283,4 +283,63 @@ Semua punya `errorCode` di `data`: 429 (rate limit), 403 (forbidden), 400 (bad r
 
 ---
 
+## Optimizer Profile (Autonomous Hermes Optimizer)
+
+**Profil**: `optimizer` — Python/Node.js expert yang memantau, mendiagnosa, dan mengusulkan optimisasi radikal untuk seluruh ekosistem Herses.
+
+### Komponen
+
+| File | Fungsi |
+|------|--------|
+| `SOUL.md` | Identitas, metodologi OODA loop, aturan operasional |
+| `scripts/optimizer_scan.py` | Full-stack scanner (Python) — 30 menit |
+| `scripts/optimizer_radical.js` | Radical idea engine (Node.js) — 1 jam |
+| `scripts/optimizer_report.py` | Markdown report generator |
+| `skills/optimizer-profile/SKILL.md` | Skill definition |
+| `state/optimizer-ideas.json` | Ranked idea backlog (16+ ideas) |
+| `reports/optimizer-report-*.md` | Human-readable reports |
+
+### Cron Jobs Optimizer
+
+| Job ID | Nama | Schedule | Script | Delivery |
+|--------|------|----------|--------|----------|
+| `4d1568c51df7` | optimizer-scan | 30m | `optimizer_scan.py` | telegram:6846685643 |
+| `3579d94d285c` | optimizer-radical-scan | 1h | `optimizer_radical.js` | telegram:6846685643 |
+
+Keduanya `no_agent=True` — zero token cost.
+
+### Idea Backlog (Current: 16 ideas)
+
+**🚀 Radical (8):**
+- Quota-Aware Model Router (very high impact)
+- Semantic Context Compression via Local Embeddings (very high)
+- Replace 9router polling with gRPC streaming (very high)
+- Hermes as a Library, Not a Process (very high)
+- Local tiny router LLM for smart model selection (high)
+- Service Discovery / Config-Driven Endpoints (high)
+- Provider-Agnostic Model Capability Matrix (high)
+- Declarative Skill Composition YAML→Graph (high)
+- Event-Driven Hermes (Webhooks > Polling) (high)
+- In-process scheduler replacing system cron (medium)
+- Git-backed config with semantic merge (medium)
+
+**🔧 Practical (5):**
+- Unified SSE/JSON Parser as WASM (high)
+- Unified Error Handling Middleware (high)
+- Shared JSON/SSE Parser Library (high)
+- Provider Health Scoring & Auto-Rotation (high)
+- Break Circular/Heavy Dependencies (medium)
+
+### Nightly Git Sync (01:00 WIB)
+
+**Cron Job**: `optimizer-nightly-sync` — runs daily at 01:00 WIB (18:00 UTC)
+- Runs both optimizer scans
+- Generates latest report
+- Commits & pushes to GitHub (SSH)
+- Delivers summary report to Telegram
+
+**Script**: `/root/.hermes/profiles/optimizer/scripts/optimizer_nightly_sync.sh`
+
+---
+
 *Update: 2026-11-28 — Xendeep*
