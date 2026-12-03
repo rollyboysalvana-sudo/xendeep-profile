@@ -1,0 +1,863 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kanban Dalang — 39 kartu</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+* { box-sizing:border-box; }
+:root {
+  --bg:#0f0f10; --bg-alt:#151517; --surface:#1c1c1f; --surface-2:#232327;
+  --border:#2a2a2e; --border-sub:#333338;
+  --text:#f2ede8; --text-muted:#8a8580;
+  --brand:#e56a4a; --brand-2:#ee8d6a; --brand-3:#f4b59c;
+  --brand-100:#3a241c; --brand-200:#55352a; --accent:#f97815;
+  --ok:#3fb950; --warn:#f97815; --err:#f85149; --review:#d29922; --blue:#58a6ff;
+  --warm:0 2px 12px -2px #00000066;
+}
+body { margin:0; color:var(--text); background:linear-gradient(180deg,var(--bg) 0%,var(--bg-alt) 100%);
+  font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif; min-height:100vh; }
+header { padding:14px 18px; border-bottom:1px solid var(--border);
+  display:flex; gap:14px; align-items:center; flex-wrap:wrap; position:sticky; top:0; z-index:9;
+  background:color-mix(in oklab,var(--surface) 80%,transparent); backdrop-filter:blur(12px); }
+.logo { width:9px; height:9px; border-radius:50%; background:var(--brand);
+  box-shadow:0 0 0 4px color-mix(in oklab,var(--brand) 22%,transparent); }
+h1 { font-size:15px; margin:0; font-weight:800; letter-spacing:.01em; }
+h1 span { color:var(--brand); }
+#status { font-size:12px; color:var(--text-muted); font-weight:500; }
+.tabs { display:flex; gap:4px; padding:3px; background:var(--surface-2); border-radius:10px; }
+.tab { border:none; background:transparent; color:var(--text-muted); font-size:11.5px; font-weight:600;
+  padding:5px 11px; border-radius:8px; cursor:pointer; white-space:nowrap; }
+.tab:hover { color:var(--text); }
+.tab.active { background:var(--brand); color:#fff; box-shadow:0 1px 4px -1px var(--brand); }
+.tag.proj { background:color-mix(in oklab,var(--blue) 10%,transparent);
+  border-color:color-mix(in oklab,var(--blue) 25%,transparent); color:var(--blue); font-weight:600; }
+.tab.baca-novel { color:var(--brand); font-weight:700; }
+.tab.baca-novel.active { background:var(--brand); color:#fff; }
+.tab.monitor { color:var(--blue); font-weight:700; }
+.tab.monitor.active { background:var(--blue); color:#fff; }
+/* === monitoring view === */
+#view-monitor { padding:14px 18px; }
+.monitor-container { max-width:1200px; margin:0 auto; }
+.monitor-container h2 { margin:0 0 18px; font-size:18px; color:var(--text); }
+.monitor-section { background:var(--surface); border:1px solid var(--border); border-radius:12px;
+  padding:14px 18px; margin-bottom:14px; }
+.monitor-section h3 { margin:0 0 12px; font-size:14px; color:var(--text-muted); text-transform:uppercase;
+  letter-spacing:.05em; font-weight:600; }
+.provider-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:12px; }
+.provider-card { background:var(--surface-2); border:1px solid var(--border); border-radius:10px; padding:12px; }
+.provider-card h4 { margin:0 0 6px; font-size:13px; color:var(--text); }
+.provider-card .st { font-size:11px; color:var(--text-muted); }
+.provider-card .meta2 { margin-top:8px; display:flex; gap:6px; font-size:10px; }
+.model-table { width:100%; border-collapse:collapse; }
+.model-table th { text-align:left; font-size:11px; color:var(--text-muted); padding:8px; border-bottom:1px solid var(--border); }
+.model-table td { padding:8px; font-size:12px; color:var(--text); border-bottom:1px solid var(--border-sub); }
+.stats-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:12px; }
+.stat-card { background:var(--surface-2); border:1px solid var(--border); border-radius:10px; padding:16px; text-align:center; }
+.stat-num { display:block; font-size:28px; font-weight:700; color:var(--brand); }
+.stat-label { display:block; font-size:11px; color:var(--text-muted); margin-top:4px; text-transform:uppercase; letter-spacing:.05em; }
+.rec-item { padding:10px 14px; margin-bottom:8px; border-radius:8px; font-size:13px; }
+.rec-info { background:color-mix(in oklab,var(--blue) 12%,transparent); color:var(--blue); border:1px solid var(--blue); }
+.rec-warn { background:color-mix(in oklab,var(--warn) 12%,transparent); color:var(--warn); border:1px solid var(--warn); }
+.monitor-footer { margin-top:14px; font-size:11px; color:var(--text-muted); text-align:center; }
+.tab.provmgmt { color:#d8ff00; font-weight:700; }
+.tab.provmgmt.active { background:#d8ff00; color:#0f0f14; }
+.tab.appdev { color:#c586c0; font-weight:700; }
+.tab.appdev.active { background:#c586c0; color:#0f0f14; }
+/* === provider management view === */
+#view-provmgmt { padding:14px 18px; }
+.pm-container { max-width:1200px; margin:0 auto; }
+.pm-section { background:var(--surface); border:1px solid var(--border); border-radius:12px;
+  padding:14px 18px; margin-bottom:14px; }
+.pm-section h3 { margin:0 0 12px; font-size:14px; color:var(--text-muted); text-transform:uppercase;
+  letter-spacing:.05em; font-weight:600; }
+.pm-summary { display:flex; gap:12px; margin-bottom:16px; flex-wrap:wrap; }
+.pm-stat { background:var(--surface-2); border:1px solid var(--border); border-radius:10px;
+  padding:12px 20px; text-align:center; min-width:100px; }
+.pm-stat .num { font-size:24px; font-weight:700; color:var(--brand); }
+.pm-stat .lbl { font-size:10px; color:var(--text-muted); text-transform:uppercase; margin-top:4px; }
+.pm-prov-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:10px; }
+.pm-prov-card { background:var(--surface-2); border:1px solid var(--border); border-radius:10px;
+  padding:12px; border-left:3px solid #444; }
+.pm-prov-card.st-active { border-left-color:var(--ok); }
+.pm-prov-card.st-inactive { border-left-color:var(--err); }
+.pm-prov-card.st-banned { border-left-color:var(--err); }
+.pm-prov-card.st-rate-limited { border-left-color:var(--warn); }
+.pm-prov-card.st-backoff { border-left-color:var(--warn); }
+.pm-prov-name { font-weight:700; font-size:14px; margin-bottom:4px; }
+.pm-prov-meta { display:flex; gap:6px; flex-wrap:wrap; font-size:10.5px; color:var(--text-muted); }
+.pm-prov-meta .pm-badge { padding:2px 6px; border-radius:4px; font-weight:600; }
+.pm-prov-meta .pm-badge.free { background:color-mix(in oklab,#d8ff00 14%,transparent);
+  color:#d8ff00; border:1px solid color-mix(in oklab,#d8ff00 35%,transparent); }
+.pm-prov-meta .pm-badge.need-key { background:color-mix(in oklab,var(--err) 14%,transparent);
+  color:var(--err); border:1px solid color-mix(in oklab,var(--err) 35%,transparent); }
+.pm-prov-meta .pm-badge.ok-key { background:color-mix(in oklab,var(--ok) 14%,transparent);
+  color:var(--ok); border:1px solid color-mix(in oklab,var(--ok) 35%,transparent); }
+.pm-prov-meta .pm-badge.no-key { background:color-mix(in oklab,var(--warn) 14%,transparent);
+  color:var(--warn); border:1px solid color-mix(in oklab,var(--warn) 35%,transparent); }
+.pm-key-box { background:var(--surface-2); border:1px solid var(--border); border-radius:10px;
+  padding:12px; margin-bottom:10px; }
+.pm-key-box .pm-key-label { display:flex; gap:8px; align-items:center; font-weight:700; margin-bottom:8px; }
+.pm-key-box form { display:flex; gap:8px; }
+.pm-key-box input[type=password] { flex:1; background:var(--bg); border:1px solid var(--border);
+  border-radius:8px; padding:8px 12px; color:var(--text); font-size:12px; font-family:inherit; }
+.pm-key-box input[type=password]:focus { outline:none; border-color:var(--brand); }
+.pm-key-box button { background:var(--brand); color:#fff; border:none; border-radius:8px;
+  padding:8px 16px; font-weight:700; cursor:pointer; font-size:12px; font-family:inherit; }
+.pm-key-box button:hover { background:var(--brand-2); }
+.pm-key-fb { font-size:11px; margin-top:6px; min-height:16px; }
+.pm-key-fb.ok { color:var(--ok); }
+.pm-key-fb.err { color:var(--err); }
+.pm-model-table { width:100%; border-collapse:collapse; }
+.pm-model-table th { text-align:left; font-size:11px; color:var(--text-muted);
+  padding:8px; border-bottom:1px solid var(--border); }
+.pm-model-table td { padding:8px; font-size:12px; color:var(--text); border-bottom:1px solid var(--border-sub); }
+.pm-model-table .num { text-align:right; color:var(--text-muted); }
+.pm-model-table .ctr { text-align:center; }
+.pm-footer { margin-top:14px; font-size:11px; color:var(--text-muted); text-align:center; }
+/* === view novel (baca per part + komentar) === */
+#view-novel { padding:14px 18px; }
+.novel-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:12px; margin-bottom:14px; }
+.novel-card { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:12px;
+  cursor:pointer; transition:border-color .12s,transform .12s; }
+.novel-card:hover { border-color:var(--brand-200); transform:translateY(-1px); }
+.novel-card.aktif { border-color:var(--brand); box-shadow:0 0 0 3px color-mix(in oklab,var(--brand) 22%,transparent); }
+.novel-card h3 { margin:0 0 4px; font-size:14px; color:var(--text); }
+.novel-card .st { font-size:10.5px; color:var(--text-muted); }
+.novel-card .meta2 { margin-top:8px; display:flex; gap:6px; flex-wrap:wrap; font-size:10px; color:var(--text-muted); }
+.novel-card .tag2 { background:var(--surface-2); border:1px solid var(--border-sub); padding:2px 6px; border-radius:5px; }
+.badge-ok { color:var(--ok); } .badge-warn { color:var(--warn); } .badge-info { color:var(--blue); } .badge-err { color:var(--err); }
+.novel-detail { display:grid; grid-template-columns:220px 1fr; gap:14px; }
+@media (max-width:700px) { .novel-detail { grid-template-columns:1fr; } }
+.part-picker { display:flex; align-items:center; gap:10px; margin-bottom:12px;
+  background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:10px 14px; }
+.part-picker label { font-size:11px; color:var(--text-muted); text-transform:uppercase;
+  letter-spacing:.04em; white-space:nowrap; font-weight:600; }
+.part-picker select { flex:1; background:var(--surface-2); color:var(--text);
+  border:1px solid var(--border); border-radius:8px; padding:8px 10px; font-size:13px; font-family:inherit; }
+.novel-detail2 { display:flex; flex-direction:column; gap:0; }
+.part-list { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:10px; max-height:60vh; overflow:auto; }
+.part-list h4 { margin:0 0 8px; font-size:12px; color:var(--text-muted); text-transform:uppercase; letter-spacing:.05em; }
+.part-item { padding:7px 9px; border-radius:8px; cursor:pointer; font-size:12.5px; color:var(--text); }
+.part-item:hover { background:var(--surface-2); }
+.part-item.aktif { background:color-mix(in oklab,var(--brand) 16%,transparent); color:var(--brand-3); font-weight:600; }
+.part-item .kw { float:right; font-size:10px; color:var(--text-muted); }
+.part-reader { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:18px 22px;
+  max-height:60vh; overflow:auto; line-height:1.7; font-size:14px; color:var(--text); }
+.part-reader h2 { font-size:16px; color:var(--brand-3); margin-top:0; }
+.part-reader pre { white-space:pre-wrap; word-wrap:break-word; font-family:inherit; }
+.comment-box { margin-top:14px; background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:14px; }
+.comment-box h4 { margin:0 0 10px; font-size:12px; color:var(--text-muted); text-transform:uppercase; }
+.comment-form { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+.comment-form select, .comment-form textarea, .comment-form input { background:var(--surface-2); color:var(--text);
+  border:1px solid var(--border); border-radius:8px; padding:7px 9px; font-size:12.5px; font-family:inherit; }
+.comment-form textarea { flex:1 1 200px; min-height:44px; resize:vertical; }
+.comment-form button { background:var(--brand); color:#fff; border:none; border-radius:8px; padding:7px 16px;
+  font-size:12.5px; font-weight:600; cursor:pointer; }
+.comment-item { padding:9px 0; border-top:1px solid var(--border); font-size:13px; }
+.comment-item .cat { display:inline-block; font-size:10px; padding:2px 6px; border-radius:5px; margin-right:6px;
+  background:color-mix(in oklab,var(--blue) 14%,transparent); color:var(--blue); }
+.comment-item .cat.plot { background:color-mix(in oklab,var(--warn) 14%,transparent); color:var(--warn); }
+.comment-item .cat.karakter { background:color-mix(in oklab,var(--ok) 14%,transparent); color:var(--ok); }
+.comment-item .meta3 { margin-top:4px; font-size:10.5px; color:var(--text-muted); }
+.legend { font-size:11px; color:var(--text-muted); display:flex; gap:10px; flex-wrap:wrap; margin-left:auto; }
+.legend b { color:var(--text); font-weight:600; }
+button { background:var(--surface); color:var(--text); border:1px solid var(--border);
+  padding:7px 13px; border-radius:9px; font-size:12.5px; cursor:pointer; font-family:inherit; font-weight:600; }
+button:hover { background:var(--brand-100); border-color:var(--brand-200); color:var(--brand); }
+#papan { display:flex; gap:14px; padding:18px; overflow-x:auto; align-items:flex-start; min-height:calc(100vh - 64px); }
+.kolom { flex:0 0 292px; background:color-mix(in oklab,var(--surface) 60%,transparent);
+  border:1px solid var(--border); border-radius:14px; padding:12px; box-shadow:var(--warm); }
+.kolom h2 { font-size:11px; margin:0 0 11px; letter-spacing:.08em; text-transform:uppercase;
+  color:var(--text-muted); font-weight:700; display:flex; align-items:center; gap:8px; }
+.kolom h2::before { content:''; width:8px; height:8px; border-radius:2px; background:var(--brand); }
+.kolom[data-status="done"] h2::before { background:var(--ok); }
+.kolom[data-status="blocked"] h2::before { background:var(--err); }
+.kolom[data-status="review"] h2::before { background:var(--review); }
+.kolom[data-status="ready"] h2::before { background:var(--blue); }
+.hitung { margin-left:auto; background:var(--brand-100); color:var(--brand);
+  padding:1.5px 8px; border-radius:20px; font-size:10.5px; font-weight:700; }
+.wip { font-size:9.5px; color:var(--warn); border:1px solid var(--warn); border-radius:5px; padding:1px 5px; font-weight:700; }
+.drop { min-height:48px; display:flex; flex-direction:column; gap:9px; }
+.drop.lewat { outline:2px dashed var(--brand-3); outline-offset:4px; border-radius:10px;
+  background:color-mix(in oklab,var(--brand) 7%,transparent); }
+.kartu { background:var(--surface); border:1px solid var(--border); border-radius:11px;
+  padding:12px; cursor:grab; font-size:13px; line-height:1.45; transition:transform .12s,box-shadow .12s,border-color .12s; }
+.kartu:hover { border-color:var(--brand-200); transform:translateY(-1px); box-shadow:var(--warm); }
+.kartu:active { cursor:grabbing; transform:scale(.98); }
+.kartu.nyeret { opacity:.3; }
+.kartu.terblokir { border-left:3px solid var(--err); }
+.kartu.terklaim { border-left:3px solid var(--accent); }
+.judul { font-weight:600; color:var(--text); padding-right:14px; }
+.meta { margin-top:8px; display:flex; gap:5px; flex-wrap:wrap; font-size:10.5px; color:var(--text-muted); }
+.tag { background:var(--surface-2); border:1px solid var(--border-sub); padding:2px 6px;
+  border-radius:6px; font-weight:500; }
+.tag.aktif { background:color-mix(in oklab,var(--ok) 14%,transparent);
+  border-color:color-mix(in oklab,var(--ok) 40%,transparent); color:var(--ok); font-weight:700; }
+.tag.warn { background:color-mix(in oklab,var(--warn) 14%,transparent);
+  border-color:color-mix(in oklab,var(--warn) 40%,transparent); color:var(--warn); font-weight:700; }
+.tag.blue { background:color-mix(in oklab,var(--blue) 14%,transparent);
+  border-color:color-mix(in oklab,var(--blue) 40%,transparent); color:var(--blue); font-weight:700; }
+.tag.prio { background:color-mix(in oklab,var(--accent) 14%,transparent);
+  border-color:color-mix(in oklab,var(--accent) 40%,transparent); color:var(--accent); font-weight:700; }
+.tag.tf { background:color-mix(in oklab,var(--ok) 12%,transparent);
+  border-color:color-mix(in oklab,var(--ok) 30%,transparent); color:var(--ok); font-weight:700; }
+.tag.st { background:color-mix(in oklab,var(--brand) 14%,transparent);
+  border-color:color-mix(in oklab,var(--brand) 35%,transparent); color:var(--brand); font-weight:600; }
+.prog { display:flex; align-items:center; gap:6px; margin-top:8px; }
+.prog .bar { flex:1; height:6px; background:var(--surface-2); border-radius:4px; overflow:hidden; }
+.prog .fill { height:100%; background:var(--ok); transition:width .3s; }
+.prog .pct { font-size:10px; color:var(--text-muted); font-weight:700; min-width:28px; text-align:right; }
+.langkah { list-style:none; margin:6px 0 0; padding:0; font-size:10.5px; color:var(--text-muted);
+  display:none; }
+.kartu.open .langkah { display:block; }
+.langkah li { margin:1px 0; line-height:1.4; }
+.langkah li.slesai { color:var(--ok); }
+.anatomi { margin-top:7px; font-size:11px; color:var(--text-muted); display:none; }
+.anatomi li { margin:2px 0 2px 14px; }
+.kartu.open .anatomi { display:block; }
+.kartu.open { cursor:pointer; }
+.hapus { float:right; background:none; border:none; color:var(--text-muted); font-size:15px;
+  line-height:1; padding:0 2px; cursor:pointer; opacity:0; transition:opacity .12s; }
+.kartu:hover .hapus { opacity:.7; } .hapus:hover { color:var(--err); opacity:1; }
+.kosong { font-size:11.5px; color:var(--text-muted); padding:10px 4px; font-style:italic; opacity:.5; }
+.tambah { width:100%; margin-top:9px; text-align:left; padding:8px 11px; font-size:12.5px;
+  color:var(--text-muted); background:transparent; border:1.5px dashed var(--border);
+  border-radius:10px; font-weight:500; }
+.tambah:hover { color:var(--brand); border-color:var(--brand-3); box-shadow:none; }
+::-webkit-scrollbar { width:7px; height:7px; }
+::-webkit-scrollbar-thumb { background:color-mix(in oklab,var(--brand) 35%,transparent); border-radius:4px; }
+</style>
+<link rel="stylesheet" href="/mods/provmgmt.css">
+</head>
+<body>
+<header>
+  <div class="logo"></div>
+  <h1>Kanban <span>Dalang</span></h1>
+  <span id="status"></span>
+  <div class="tabs" id="tabs">
+    <button class="tab active" data-proj="all">Semua</button>
+    <button class="tab" data-proj="novel">Novel</button>
+    <button class="tab" data-proj="imagina">ImaginaDevApp</button>
+    <button class="tab" data-proj="umum">Proses</button>
+    <button class="tab baca-novel" data-proj="baca">📖 Baca Novel</button>
+    <button class="tab monitor" data-proj="monitor">📊 Monitoring</button>
+    <button class="tab provmgmt" data-proj="provmgmt">⚙️ Providers</button>
+    <button class="tab appdev" data-proj="appdev">🚀 App Dev (12 Kolom)</button>
+  </div>
+  <div class="legend">
+    <span><b>satu kartu, satu pemilik</b></span>
+    <span>claim atomik</span>
+    <span>WIP limit</span>
+    <span>audit task_events</span>
+  </div>
+  <button onclick="muat()" style="margin-left:auto">Muat ulang</button>
+</header>
+<div id="papan"><section class="kolom" data-status="backlog"><h2>Backlog<span class="hitung" id="h-backlog">0</span></h2><div class="drop" id="kol-backlog"></div></section><section class="kolom" data-status="ready"><h2>Ready<span class="hitung" id="h-ready">0</span></h2><div class="drop" id="kol-ready"></div></section><section class="kolom" data-status="in_progress"><h2>In Progress <span class="wip">WIP 3</span><span class="hitung" id="h-in_progress">0</span></h2><div class="drop" id="kol-in_progress"></div></section><section class="kolom" data-status="blocked"><h2>Blocked<span class="hitung" id="h-blocked">0</span></h2><div class="drop" id="kol-blocked"></div></section><section class="kolom" data-status="review"><h2>Review<span class="hitung" id="h-review">0</span></h2><div class="drop" id="kol-review"></div></section><section class="kolom" data-status="done"><h2>Done<span class="hitung" id="h-done">0</span></h2><div class="drop" id="kol-done"></div></section></div>
+<div id="papan-appdev" style="display:none"><section class="kolom" data-appdev="triage"><h2>Triage & Ide<span class="hitung" id="h-triage-app">0</span></h2><div class="drop" id="kol-triage-app"></div></section><section class="kolom" data-appdev="backlog"><h2>Backlog<span class="hitung" id="h-backlog-app">0</span></h2><div class="drop" id="kol-backlog-app"></div></section><section class="kolom" data-appdev="design"><h2>Design & Arsitektur<span class="hitung" id="h-design-app">0</span></h2><div class="drop" id="kol-design-app"></div></section><section class="kolom" data-appdev="api_dev"><h2>API Development<span class="hitung" id="h-api_dev-app">0</span></h2><div class="drop" id="kol-api_dev-app"></div></section><section class="kolom" data-appdev="ui_dev"><h2>UI Development<span class="hitung" id="h-ui_dev-app">0</span></h2><div class="drop" id="kol-ui_dev-app"></div></section><section class="kolom" data-appdev="integration"><h2>Integration<span class="hitung" id="h-integration-app">0</span></h2><div class="drop" id="kol-integration-app"></div></section><section class="kolom" data-appdev="testing"><h2>Testing & QA<span class="hitung" id="h-testing-app">0</span></h2><div class="drop" id="kol-testing-app"></div></section><section class="kolom" data-appdev="code_review"><h2>Code Review<span class="hitung" id="h-code_review-app">0</span></h2><div class="drop" id="kol-code_review-app"></div></section><section class="kolom" data-appdev="deploy"><h2>Deploy & Release<span class="hitung" id="h-deploy-app">0</span></h2><div class="drop" id="kol-deploy-app"></div></section><section class="kolom" data-appdev="monitoring"><h2>Monitoring & Ops<span class="hitung" id="h-monitoring-app">0</span></h2><div class="drop" id="kol-monitoring-app"></div></section><section class="kolom" data-appdev="feedback"><h2>Feedback & Improve<span class="hitung" id="h-feedback-app">0</span></h2><div class="drop" id="kol-feedback-app"></div></section><section class="kolom" data-appdev="done"><h2>Done<span class="hitung" id="h-done-app">0</span></h2><div class="drop" id="kol-done-app"></div></section></div>
+<div id="view-novel" style="display:none"></div>
+<div id="view-monitor" style="display:none"></div>
+<div id="view-provmgmt" style="display:none"></div>
+<script>
+// Modul tab opsional: di-load terpisah, update file = reload, tidak ganggu app utama
+document.write('<script src="/mods/provmgmt.js">' + '</' + 'script>');
+</script>
+<script>
+const DATA = [{"id": "t_fe2217a2", "title": "Ide: fitur dark mode untuk Web UI", "body": "[hasil] spec dark mode: palet warna, toggle, persist user pref\n[kriteria] palet kontras WCAG AA, toggle di settings, persist localStorage\n[batas] hanya CSS + JS frontend; jangan ubah gateway\n[owner] xiaochen", "assignee": null, "status": "triage", "priority": 2, "created_at": 1796315314, "claim_lock": null, "claim_expires": null, "last_heartbeat_at": null, "kolom": "backlog", "kolom_appdev": "triage", "meta": {"task_id": "t_fe2217a2", "time_frame": null, "due_at": null, "stage": "triage", "total_steps": 1, "done_steps": 0, "project": "appdev"}, "progress": []}, {"id": "t_a17614c4", "title": "Ide: rate limiter per user di gateway", "body": "[hasil] desain rate limit: sliding window, per API key, configurable\n[kriteria] 429 dengan retry-after header, konfigurasi via config.yaml\n[batas] read-only analysis dulu; implementasi terpisah\n[owner] yan", "assignee": null, "status": "triage", "priority": 2, "created_at": 1796315314, "claim_lock": null, "claim_expires": null, "last_heartbeat_at": null, "kolom": "backlog", "kolom_appdev": "triage", "meta": {"task_id": "t_a17614c4", "time_frame": null, "due_at": null, "stage": "triage", "total_steps": 1, "done_steps": 0, "project": "appdev"}, "progress": []}, {"id": "t_68ad269f", "title": "Backlog: setup CI/CD pipeline untuk ImaginaDevApp", "body": "[hasil] .github/workflows/ci.yml: lint + test + build + deploy\n[kriteria] PR wajib hijau, deploy ke staging otomatis, rollback manual\n[batas] hanya CI/CD files; jangan ubah kode app\n[owner] webtovel", "assignee": null, "status": "ready", "priority": 2, "created_at": 1796315314, "claim_lock": null, "claim_expires": null, "last_heartbeat_at": null, "kolom": "ready", "kolom_appdev": "backlog", "meta": {"task_id": "t_68ad269f", "time_frame": null, "due_at": null, "stage": "backlog", "total_steps": 1, "done_steps": 0, "project": "appdev"}, "progress": []}, {"id": "t_ebcf1475", "title": "Backlog: migrate database dari SQLite ke Postgres", "body": "[hasil] migration script + docker-compose update + data transfer\n[kriteria] zero downtime, backup terverifikasi, rollback plan\n[batas] perlu approval Zork; jangan hapus data lama\n[owner] yan", "assignee": null, "status": "ready", "priority": 2, "created_at": 1796315314, "claim_lock": null, "claim_expires": null, "last_heartbeat_at": null, "kolom": "ready", "kolom_appdev": "backlog", "meta": {"task_id": "t_ebcf1475", "time_frame": null, "due_at": null, "stage": "backlog", "total_steps": 1, "done_steps": 0, "project": "appdev"}, "progress": []}, {"id": "t_0cbc13be", "title": "Design: arsitektur microservice untuk monitoring", "body": "[hasil] diagram komponen: collector → aggregator → alert → dashboard\n[kriteria] latensi <5s, fault isolation, horizontal scale\n[batas] design doc + ADR; implementasi terpisah\n[owner] xendeep", "assignee": null, "status": "ready", "priority": 2, "created_at": 1796315314, "claim_lock": null, "claim_expires": null, "last_heartbeat_at": null, "kolom": "ready", "kolom_appdev": "design", "meta": {"task_id": "t_0cbc13be", "time_frame": null, "due_at": null, "stage": "design", "total_steps": 1, "done_steps": 0, "project": "appdev"}, "progress": []}, {"id": "t_64c85b88", "title": "API: implementasi endpoint /v1/quota (per user)", "body": "[hasil] GET /v1/quota?user=<id> → {remaining, limit, reset_at}\n[kriteria] response <200ms, cache 5m, handle edge case user baru\n[batas] hanya route handler + service; jangan ubah schema DB\n[owner] yan", "assignee": null, "status": "running", "priority": 2, "created_at": 1796315314, "claim_lock": null, "claim_expires": null, "last_heartbeat_at": null, "kolom": "in_progress", "kolom_appdev": "api_dev", "meta": {"task_id": "t_64c85b88", "time_frame": null, "due_at": null, "stage": "api", "total_steps": 1, "done_steps": 0, "project": "appdev"}, "progress": []}, {"id": "t_a01aff7a", "title": "API: webhook callback untuk event system", "body": "[hasil] POST /v1/webhooks: signature validasi, retry 3x, idempotency key\n[kriteria] HMAC-SHA256, 24h expiry, dedup via event_id\n[batas] hanya webhook module; jangan sentuh auth\n[owner] yan", "assignee": null, "status": "running", "priority": 2, "created_at": 1796315314, "claim_lock": null, "claim_expires": null, "last_heartbeat_at": null, "kolom": "in_progress", "kolom_appdev": "api_dev", "meta": {"task_id": "t_a01aff7a", "time_frame": null, "due_at": null, "stage": "api", "total_steps": 1, "done_steps": 0, "project": "appdev"}, "progress": []}, {"id": "t_7c8e3237", "title": "UI: dashboard monitoring real-time (WebSocket)", "body": "[hasil] dashboard: line chart latensi, gauge error rate, live log\n[kriteria] refresh <2s, responsive mobile, error state jelas\n[batas] hanya frontend; data dari API existing\n[owner] xiaochen", "assignee": null, "status": "running", "priority": 2, "created_at": 1796315314, "claim_lock": null, "claim_expires": null, "last_heartbeat_at": null, "kolom": "in_progress", "kolom_appdev": "ui_dev", "meta": {"task_id": "t_7c8e3237", "time_frame": null, "due_at": null, "stage": "ui", "total_steps": 1, "done_steps": 0, "project": "appdev"}, "progress": []}, {"id": "t_7df13b46", "title": "Integration: connect Web UI → OmniRoute gateway", "body": "[hasil] frontend bisa query OmniRoute via proxy backend (no CORS)\n[kriteria] 3 endpoint test: health, models, chat\n[batas] hanya frontend + proxy route; jangan ubah gateway\n[owner] yan", "assignee": null, "status": "running", "priority": 2, "created_at": 1796315314, "claim_lock": null, "claim_expires": null, "last_heartbeat_at": null, "kolom": "in_progress", "kolom_appdev": "integration", "meta": {"task_id": "t_7df13b46", "time_frame": null, "due_at": null, "stage": "integration", "total_steps": 1, "done_steps": 0, "project": "appdev"}, "progress": []}, {"id": "t_1c6c9c3d", "title": "Testing: integration test end-to-end user flow", "body": "[hasil] Playwright test: signup → first request → quota check\n[kriteria] 5 flow lulus, retry idempotent, error handled\n[batas] hanya test files; jangan ubah production code\n[owner] webtovel", "assignee": null, "status": "running", "priority": 2, "created_at": 1796315314, "claim_lock": null, "claim_expires": null, "last_heartbeat_at": null, "kolom": "in_progress", "kolom_appdev": "api_dev", "meta": {"task_id": "t_1c6c9c3d", "time_frame": null, "due_at": null, "stage": "testing", "total_steps": 1, "done_steps": 0, "project": "appdev"}, "progress": []}, {"id": "t_ddf76c9a", "title": "Review: PR #42 - refactoring auth middleware", "body": "[hasil] review comment + approve/request changes\n[kriteria] security check, perf impact, test coverage >80%\n[batas] comment only; tidak langsung merge\n[owner] yan", "assignee": null, "status": "ready", "priority": 2, "created_at": 1796315314, "claim_lock": null, "claim_expires": null, "last_heartbeat_at": null, "kolom": "ready", "kolom_appdev": "code_review", "meta": {"task_id": "t_ddf76c9a", "time_frame": null, "due_at": null, "stage": "review", "total_steps": 1, "done_steps": 0, "project": "appdev"}, "progress": []}, {"id": "t_da8fadd0", "title": "Deploy: v2.3.1 ke staging environment", "body": "[hasil] deploy script + smoke test + rollback plan\n[kriteria] deploy <5m, zero downtime, health check lulus\n[batas] staging only; production perlu approval\n[owner] webtovel", "assignee": null, "status": "running", "priority": 2, "created_at": 1796315314, "claim_lock": null, "claim_expires": null, "last_heartbeat_at": null, "kolom": "in_progress", "kolom_appdev": "deploy", "meta": {"task_id": "t_da8fadd0", "time_frame": null, "due_at": null, "stage": "deploy", "total_steps": 1, "done_steps": 0, "project": "appdev"}, "progress": []}, {"id": "t_2f71bfdb", "title": "Ops: setup alerting untuk error rate >5%", "body": "[hasil] Prometheus rule + Telegram alert bot\n[kriteria] alert <1m delay, dedup 15m, include runbook link\n[batas] hanya monitoring config; jangan ubah application\n[owner] yan", "assignee": null, "status": "running", "priority": 2, "created_at": 1796315314, "claim_lock": null, "claim_expires": null, "last_heartbeat_at": null, "kolom": "in_progress", "kolom_appdev": "api_dev", "meta": {"task_id": "t_2f71bfdb", "time_frame": null, "due_at": null, "stage": "monitoring", "total_steps": 1, "done_steps": 0, "project": "appdev"}, "progress": []}, {"id": "t_ab78a764", "title": "Feedback: usulan fitur dari user session D1-D7", "body": "[hasil] prioritized feature request: 5 top item + estimated effort\n[kriteria] tiap item ada user story, impact score, effort (S/M/L)\n[batas] research only; implementasi terpisah\n[owner] xendeep", "assignee": null, "status": "ready", "priority": 2, "created_at": 1796315314, "claim_lock": null, "claim_expires": null, "last_heartbeat_at": null, "kolom": "ready", "kolom_appdev": "feedback", "meta": {"task_id": "t_ab78a764", "time_frame": null, "due_at": null, "stage": "feedback", "total_steps": 1, "done_steps": 0, "project": "appdev"}, "progress": []}, {"id": "t_017c043d", "title": "ImaginaDevApp: integration test gateway -> OmniRoute -> model asli", "body": "[agent-ready] [imagina] owner=yan\n[hasil] 1 chat completion sukses via ImaginaDevApp (bukan stub), provider local=OmniRoute\n[kriteria] response 200 + content non-empty + latency tercatat; 3x retry konsisten\n[batas] pakai config.yaml provider 'local'; jangan ubah config\n[dependensi] setelah verify-boot (D2)\n[timeframe] D3-D4", "assignee": "yan", "status": "done", "priority": 2, "created_at": 1796195530, "claim_lock": null, "claim_expires": null, "last_heartbeat_at": null, "kolom": "done", "kolom_appdev": "done", "meta": {"task_id": "t_017c043d", "time_frame": "D3-D4", "due_at": 1796541130, "stage": "done", "total_steps": 5, "done_steps": 5, "project": "imagina"}, "progress": [{"step": "pilih model", "done": 0}, {"step": "POST /v1/chat", "done": 0}, {"step": "cek response", "done": 0}, {"step": "3x retry", "done": 0}, {"step": "lapor", "done": 0}, {"step": "boot gateway ImaginaDevApp 12700", "done": 1}, {"step": "POST /v1/chat/completions via gateway", "done": 1}, {"step": "verify routing: 12700 -> 20128 -> model", "done": 1}, {"step": "confirm 200 response (bukan 429/401)", "done": 1}, {"step": "verify content valid (reply OK)", "done": 1}]}, {"id": "t_fea63361", "title": "ImaginaDevApp: polish Web UI (error state, stats refresh, provider list)", "body": "[agent-ready] [imagina] owner=xiaochen\n[hasil] Web UI tunjukkan provider list + stats live + error state jelas\n[kriteria] refresh stats tiap 10s, error ramah, responsive mobile\n[batas] hanya static/; jangan ubah gateway/\n[dependensi] setelah ops\n[timeframe] D8-D9", "assignee": "xiaochen", "status": "ready", "priority": 2, "created_at": 1796195530, "claim_lock": null, "claim_expires": null, "last_heartbeat_at": null, "kolom": "ready", "kolom_appdev": "backlog", "meta": {"task_id": "t_fea63361", "time_frame": "D8-D9", "due_at": 1796973130, "stage": "write", "total_steps": 5, "done_steps": 0, "project": "imagina"}, "progress": [{"step": "provider list", "done": 0}, {"step": "stats 10s", "done": 0}, {"step": "error state", "done": 0}, {"step": "mobile responsive", "done": 0}, {"step": "uji", "done": 0}]}, {"id": "t_4d9b6c8f", "title": "Optimasi langkah: buat template kartu standard untuk tugas novel (hasil/kriteria/batas/pemilik/dependensi)", "body": "[agent-ready] [optimasi] owner=xiaochen\n[hasil] /root/novel/TEMPLATE-KARTU-NOVEL.md: template 5 baris yang bisa di-copy paste ke kanban.db\n[kriteria] tiap field punya contoh terisi + validasi: owner ada, kriteria measurable, batas eksplisit\n[batas] 1 file template, jangan sentuh kanban.db\n[dependensi] setelah OPTIMASI-PIPELINE\n[metode] reuse pola kartu yang udah jalan di board; cek hermes-kanban-board skill", "assignee": "xiaochen", "status": "todo", "priority": 2, "created_at": 1796194541, "claim_lock": null, "claim_expires": null, "last_heartbeat_at": null, "kolom": "backlog", "kolom_appdev": "triage", "meta": {"task_id": "t_4d9b6c8f", "time_frame": "D6-D7", "due_at": 1796799476, "stage": "write", "total_steps": 3, "done_steps": 0, "project": "novel"}, "progress": [{"step": "bikin template 5 baris", "done": 0}, {"step": "contoh terisi", "done": 0}, {"step": "deploy ke board", "done": 0}, {"step": "validasi field", "done": 0}]}, {"id": "t_4207470b", "title": "Novel Pembebas Abadi: publish bab 12 ke Karyakarsa", "body": "[agent-ready] [publish] pemilik=webtovel\n[hasil] bab 12 ter-upload ke Karyakarsa + versi EPUB update\n[kriteria] upload sukses (status live), EPUB build tanpa error, ukuran file tercatat\n[batas] hanya pipeline publish; tunggu verdict Review = 'layak'\n[dependensi] butuh Review (kartu B) verdict layak + Zork approve (needs-human)", "assignee": "webtovel", "status": "todo", "priority": 2, "created_at": 1796194266, "claim_lock": null, "claim_expires": null, "last_heartbeat_at": null, "kolom": "backlog", "kolom_appdev": "triage", "meta": {"task_id": "t_4207470b", "time_frame": "D13-D14", "due_at": 1797404276, "stage": "publish", "total_steps": 5, "done_steps": 0, "project": "novel"}, "progress": [{"step": "build epub", "done": 0}, {"step": "lapor status", "done": 0}, {"step": "update epub", "done": 0}, {"step": "upload karyakarsa", "done": 0}, {"step": "verifikasi live", "done": 0}]}, {"id": "t_312a8232", "title": "ImaginaDevApp: sinkronkan PLAN.md ke STATUS.md (doc drift)", "body": "[agent-ready] [imagina] owner=xiaochen\n[hasil] PLAN.md phase checklist di-update: P0-P6 = done, tambah P7 verification + ops\n[kriteria] PLAN & STATUS konsisten (semua 'done'), commit + diff review\n[batas] hanya PROJEK-ImaginaAppdevel-PLAN.md; jangan sentuh code\n[dependensi] tidak ada\n[timeframe] D1", "assignee": "xiaochen", "status": "done", "priority": 1, "created_at": 1796195530, "claim_lock": null, "claim_expires": null, "last_heartbeat_at": null, "kolom": "done", "kolom_appdev": "done", "meta": {"task_id": "t_312a8232", "time_frame": "D1", "due_at": 1796281930, "stage": "done", "total_steps": 4, "done_steps": 3, "project": "imagina"}, "progress": [{"step": "update checklist", "done": 0}, {"step": "commit", "done": 0}, {"step": "baca STATUS.md", "done": 1}, {"step": "baca PLAN.md", "done": 1}, {"step": "patch PLAN.md sinkron", "done": 0}, {"step": "verifikasi + mark done", "done": 1}]}, {"id": "t_ee670258", "title": "ImaginaDevApp: verifikasi gateway boot di 12700 + 3 endpoint live", "body": "[agent-ready] [imagina] owner=yan\n[hasil] bukti: setup.sh jalan, python3 -m gateway boot, curl /v1/health + /v1/models + /v1/chat = 200\n[kriteria] 3 endpoint 200, log tanpa error, terminal tercatat\n[batas] hanya run+uji; jangan ubah config\n[dependensi] tidak ada\n[timeframe] D2", "assignee": "yan", "status": "done", "priority": 1, "created_at": 1796195530, "claim_lock": null, "claim_expires": null, "last_heartbeat_at": null, "kolom": "done", "kolom_appdev": "done", "meta": {"task_id": "t_ee670258", "time_frame": "D2", "due_at": 1796368330, "stage": "done", "total_steps": 4, "done_steps": 5, "project": "imagina"}, "progress": [{"step": "run setup.sh", "done": 0}, {"step": "boot gateway", "done": 0}, {"step": "curl 3 endpoint", "done": 0}, {"step": "catat log", "done": 0}, {"step": "source env + boot python3 -m gateway", "done": 1}, {"step": "cek boot log (listening 12700, 1 provider, 9 models)", "done": 1}, {"step": "GET /health -> ok", "done": 1}, {"step": "GET /v1/models -> 9 models (config fallback)", "done": 1}, {"step": "POST /v1/chat/completions -> proxy reach upstream (429/401 = routing OK)", "done": 1}]}, {"id": "t_7fb37567", "title": "ImaginaDevApp: ops deploy (launcher + log rotation + auto-restart)", "body": "[agent-ready] [imagina] owner=webtovel\n[hasil] scripts/launcher.sh (start/stop/status) + log rotate 7 hari + auto-restart\n[kriteria] start/stop bener, log <5MB, crash auto-restart dalam 5s\n[batas] hanya scripts/ + docs; jangan ubah gateway/\n[dependensi] setelah integration test\n[timeframe] D5-D7", "assignee": "webtovel", "status": "done", "priority": 1, "created_at": 1796195530, "claim_lock": null, "claim_expires": null, "last_heartbeat_at": null, "kolom": "done", "kolom_appdev": "done", "meta": {"task_id": "t_7fb37567", "time_frame": "D5-D7", "due_at": 1796800330, "stage": "done", "total_steps": 4, "done_steps": 4, "project": "imagina"}, "progress": [{"step": "bikin launcher.sh", "done": 0}, {"step": "log rotate", "done": 0}, {"step": "auto-restart", "done": 0}, {"step": "uji crash", "done": 0}, {"step": "buat launcher.sh (auto-restart + log rotation)", "done": 1}, {"step": "buat setup.sh", "done": 1}, {"step": "buat reset.sh", "done": 1}, {"step": "verify deploy", "done": 1}]}, {"id": "t_574843c7", "title": "Analisa: audit 3 novel workstream (pembebas-abadi, sewa-jiwa, demonic-king) — status, progress, gap", "body": "[agent-ready] [analisa] owner=yan\n[hasil] laporan di /root/novel/AUDIT-3NOVEL.md: per novel status bab, naskah vs publish, gap utama, estimasi sisa\n[kriteria] tiap novel punya: jumlah bab total vs sudah, status publish (EPUB? live?), 1-3 gap terbeser, skor prioritas\n[batas] read-only; TIDAK ubah naskah. Tulis 1 file laporan baru saja.\n[dependensi] tidak ada; bisa langsung jalan\n[metode] cek naskah/*/ + laporan_data.json + status Karyakarsa/Play Books", "assignee": "yan", "status": "done", "priority": 1, "created_at": 1796194541, "claim_lock": null, "claim_expires": null, "last_heartbeat_at": null, "kolom": "done", "kolom_appdev": "done", "meta": {"task_id": "t_574843c7", "time_frame": "D1-D2", "due_at": 1796367476, "stage": "done", "total_steps": 4, "done_steps": 4, "project": "novel"}, "progress": [{"step": "baca 3 naskah", "done": 1}, {"step": "catat status per novel", "done": 1}, {"step": "gap + prioritas", "done": 1}, {"step": "tulis AUDIT-3NOVEL.md", "done": 1}]}, {"id": "t_d0c7571f", "title": "Optimasi langkah: identifikasi 3 bottleneck terbesar di pipeline (tulis→review→publish) + usul 1 perbaikan", "body": "[agent-ready] [optimasi] owner=xendeep\n[hasil] usulan di /root/novel/OPTIMASI-PIPELINE.md: 3 bottleneck (misal: review dewan lambat, publish manual, naskah tidak standar) + 1 quick-win konkret\n[kriteria] tiap bottleneck ada angka (berapa lama, berapa kali gagal), usulan 1 quick-win executable dalam 1 sesi\n[batas] hanya analisa + usulan, jangan eksekusi\n[dependensi] setelah AUDIT-3NOVEL jadi\n[metode] baca task_events + laporan_data.json + log publish; ukur cycle time review vs publish", "assignee": "xendeep", "status": "blocked", "priority": 1, "created_at": 1796194541, "claim_lock": null, "claim_expires": null, "last_heartbeat_at": null, "kolom": "blocked", "kolom_appdev": "backlog", "meta": {"task_id": "t_d0c7571f", "time_frame": "D3-D5", "due_at": 1796626676, "stage": "write", "total_steps": 5, "done_steps": 0, "project": "novel"}, "progress": [{"step": "1 quick-win", "done": 0}, {"step": "angka per bottleneck", "done": 0}, {"step": "identifikasi 3 bottleneck", "done": 0}, {"step": "tulis OPTIMASI-PIPELINE.md", "done": 0}, {"step": "ukur cycle time", "done": 0}]}, {"id": "t_2f7a7f04", "title": "Novel Pembebas Abadi: tulis bab 12 (naskah)", "body": "[agent-ready] [novel] pemilik=Bao\n[hasil] naskah/bab12.md (±3.5k kata), alur lanjutan bab 11\n[kriteria] lolos reviewer-otentik: 1 kritik otentik + revisi selesai; konsisten world-building atlas\n[batas] hanya /root/novel/naskah/pembebas-abadi/bab12.md; jangan sentuh bab 1-11\n[dependensi] butuh bab 11 final (sudah done: bab11 ada di naskah)", "assignee": "bao", "status": "blocked", "priority": 1, "created_at": 1796194266, "claim_lock": null, "claim_expires": null, "last_heartbeat_at": null, "kolom": "blocked", "kolom_appdev": "backlog", "meta": {"task_id": "t_2f7a7f04", "time_frame": "D8-D10", "due_at": 1797058676, "stage": "write", "total_steps": 5, "done_steps": 0, "project": "novel"}, "progress": [{"step": "audit yan", "done": 0}, {"step": "draf bab12", "done": 0}, {"step": "final naskah", "done": 0}, {"step": "tutu rubrik", "done": 0}, {"step": "xiaochen prosa", "done": 0}]}, {"id": "t_457ab956", "title": "Novel Pembebas Abadi: review dewan bab 12 (Yan audit + Tutu/Xiaochen)", "body": "[agent-ready] [novel] pemilik=Yan\n[hasil] komentar di kartu: temuan audit (fakta, logika, gaya) + verdict layak/tidaknya\n[kriteria] min 3 temuan konkret + 1 revisi wajib; tanpa janji palsu\n[batas] komentar saja, TIDAK ubah naskah (pemisahan peran: reviewer tidak jadi penulis kartu yg sama)\n[dependensi] tunggu bab12.md siap dari kartu A", "assignee": "yan", "status": "todo", "priority": 1, "created_at": 1796194266, "claim_lock": null, "claim_expires": null, "last_heartbeat_at": null, "kolom": "backlog", "kolom_appdev": "code_review", "meta": {"task_id": "t_457ab956", "time_frame": "D10-D12", "due_at": 1797231476, "stage": "review", "total_steps": 4, "done_steps": 0, "project": "novel"}, "progress": [{"step": "audit tutu", "done": 0}, {"step": "audit xiaochen", "done": 0}, {"step": "audit yan", "done": 0}, {"step": "verdict layak", "done": 0}]}, {"id": "t_734ca15c", "title": "Novel: tugas baca-naskah 1 bab + isi SWOT (min 1 W), sekarang 1 tool", "body": null, "assignee": null, "status": "ready", "priority": 0, "created_at": 1795669280, "claim_lock": null, "claim_expires": null, "last_heartbeat_at": null, "kolom": "ready", "kolom_appdev": "backlog", "meta": {"task_id": "t_734ca15c", "time_frame": null, "due_at": null, "stage": null, "total_steps": 1, "done_steps": 0, "project": "novel"}, "progress": []}, {"id": "t_d62c62c7", "title": "Xiaochen: kelola PAPAN-PENERBITAN.md sendiri, Zork keluar", "body": null, "assignee": "webtovel", "status": "blocked", "priority": 0, "created_at": 1795667189, "claim_lock": null, "claim_expires": null, "last_heartbeat_at": null, "kolom": "blocked", "kolom_appdev": "backlog", "meta": {"task_id": "t_d62c62c7", "time_frame": null, "due_at": null, "stage": null, "total_steps": 1, "done_steps": 0, "project": "umum"}, "progress": []}, {"id": "t_13ff9cbe", "title": "Sang Penimpa: tulis bab 2-3 setelah audit Yan", "body": null, "assignee": "webtovel", "status": "blocked", "priority": 0, "created_at": 1795666084, "claim_lock": null, "claim_expires": null, "last_heartbeat_at": null, "kolom": "blocked", "kolom_appdev": "backlog", "meta": {"task_id": "t_13ff9cbe", "time_frame": null, "due_at": null, "stage": null, "total_steps": 1, "done_steps": 0, "project": "novel"}, "progress": []}, {"id": "t_ac87d807", "title": "Bao + Novel: beri 1 tugas konkret masing-masing, sekarang 4 dan 1 tool", "body": null, "assignee": null, "status": "ready", "priority": 0, "created_at": 1795665110, "claim_lock": null, "claim_expires": null, "last_heartbeat_at": null, "kolom": "ready", "kolom_appdev": "backlog", "meta": {"task_id": "t_ac87d807", "time_frame": null, "due_at": null, "stage": null, "total_steps": 1, "done_steps": 0, "project": "novel"}, "progress": []}, {"id": "t_f5354389", "title": "Tutu: susun rubrik kedua untuk novel lambat-dalam (Pembebas Abadi)", "body": null, "assignee": null, "status": "ready", "priority": 0, "created_at": 1795665104, "claim_lock": null, "claim_expires": null, "last_heartbeat_at": null, "kolom": "ready", "kolom_appdev": "backlog", "meta": {"task_id": "t_f5354389", "time_frame": null, "due_at": null, "stage": null, "total_steps": 1, "done_steps": 0, "project": "novel"}, "progress": []}, {"id": "t_b35c7aa4", "title": "Xiaochen: kunci W frasa-tic + dialek-seragam ke skill menulis-prosa, catat skor", "body": null, "assignee": null, "status": "ready", "priority": 0, "created_at": 1795665098, "claim_lock": null, "claim_expires": null, "last_heartbeat_at": null, "kolom": "ready", "kolom_appdev": "backlog", "meta": {"task_id": "t_b35c7aa4", "time_frame": null, "due_at": null, "stage": null, "total_steps": 1, "done_steps": 0, "project": "novel"}, "progress": []}, {"id": "t_21c50072", "title": "Zork: isi SWOT sendiri (min 1 W jujur) + tautkan ke 1 skill, catat skor", "body": null, "assignee": null, "status": "ready", "priority": 0, "created_at": 1795665092, "claim_lock": null, "claim_expires": null, "last_heartbeat_at": null, "kolom": "ready", "kolom_appdev": "backlog", "meta": {"task_id": "t_21c50072", "time_frame": null, "due_at": null, "stage": null, "total_steps": 1, "done_steps": 0, "project": "umum"}, "progress": []}, {"id": "t_c2f58460", "title": "Tahap 5: tambah section progres skill ke laporan 11:00", "body": null, "assignee": null, "status": "ready", "priority": 0, "created_at": 1795664585, "claim_lock": null, "claim_expires": null, "last_heartbeat_at": null, "kolom": "ready", "kolom_appdev": "backlog", "meta": {"task_id": "t_c2f58460", "time_frame": null, "due_at": null, "stage": null, "total_steps": 1, "done_steps": 0, "project": "umum"}, "progress": []}, {"id": "t_57dce5d0", "title": "Tahap 3: asisten ajukan usul sub-asisten ke Zork", "body": null, "assignee": null, "status": "ready", "priority": 0, "created_at": 1795664579, "claim_lock": null, "claim_expires": null, "last_heartbeat_at": null, "kolom": "ready", "kolom_appdev": "backlog", "meta": {"task_id": "t_57dce5d0", "time_frame": null, "due_at": null, "stage": null, "total_steps": 1, "done_steps": 0, "project": "umum"}, "progress": []}, {"id": "t_c3595ffc", "title": "Tahap 1: asisten pilih skill sendiri (1-3 skill, catat alasan)", "body": null, "assignee": null, "status": "ready", "priority": 0, "created_at": 1795664572, "claim_lock": null, "claim_expires": null, "last_heartbeat_at": null, "kolom": "ready", "kolom_appdev": "backlog", "meta": {"task_id": "t_c3595ffc", "time_frame": null, "due_at": null, "stage": null, "total_steps": 1, "done_steps": 0, "project": "umum"}, "progress": []}, {"id": "t_d6c63b7e", "title": "Revisi bab 13 - selesai", "body": null, "assignee": null, "status": "done", "priority": 0, "created_at": 1795645632, "claim_lock": null, "claim_expires": null, "last_heartbeat_at": null, "kolom": "done", "kolom_appdev": "done", "meta": {"task_id": "t_d6c63b7e", "time_frame": null, "due_at": null, "stage": null, "total_steps": 1, "done_steps": 0, "project": "novel"}, "progress": []}, {"id": "t_510a68ff", "title": "Riset 8 penulis Indonesia", "body": null, "assignee": null, "status": "ready", "priority": 0, "created_at": 1795645626, "claim_lock": null, "claim_expires": null, "last_heartbeat_at": null, "kolom": "ready", "kolom_appdev": "backlog", "meta": {"task_id": "t_510a68ff", "time_frame": null, "due_at": null, "stage": null, "total_steps": 1, "done_steps": 0, "project": "umum"}, "progress": []}, {"id": "t_f3d072ce", "title": "Publish Google Play Books: tunggu verifikasi payment profile", "body": null, "assignee": null, "status": "ready", "priority": 0, "created_at": 1795645620, "claim_lock": null, "claim_expires": null, "last_heartbeat_at": null, "kolom": "ready", "kolom_appdev": "backlog", "meta": {"task_id": "t_f3d072ce", "time_frame": null, "due_at": null, "stage": null, "total_steps": 1, "done_steps": 0, "project": "novel"}, "progress": []}, {"id": "t_28089bcf", "title": "Publish Karyakarsa: upload EPUB dan PDF", "body": null, "assignee": null, "status": "ready", "priority": 0, "created_at": 1795645590, "claim_lock": null, "claim_expires": null, "last_heartbeat_at": null, "kolom": "ready", "kolom_appdev": "backlog", "meta": {"task_id": "t_28089bcf", "time_frame": null, "due_at": null, "stage": null, "total_steps": 1, "done_steps": 0, "project": "novel"}, "progress": []}];
+const KOLOM = ["backlog", "ready", "in_progress", "blocked", "review", "done"];
+const WIP = 3;
+let nyeret = null;
+
+function esc(s) { const d=document.createElement('div'); d.textContent=s==null?'':s; return d.innerHTML; }
+// parse anatomi kartu dari body: cari pola [hasil:] [kriteria:] [batas:]
+function ambil(t, key) {
+  const b = t.body || '';
+  const idx = b.toLowerCase().indexOf('[' + key + ']');
+  if (idx < 0) return '';
+  const after = b.slice(idx + key.length + 2);      // lewat dari "[key]"
+  const cut = after.indexOf(String.fromCharCode(10));  // char 10 = newline
+  const firstLine = cut < 0 ? after : after.slice(0, cut);
+  return firstLine.trim();
+}
+function anatomi(t) {
+  const h = [];
+  let s;
+  if (s = ambil(t, 'hasil')) h.push('<b>hasil</b> ' + esc(s));
+  if (s = ambil(t, 'kriteria')) h.push('<b>kriteria</b> ' + esc(s));
+  if (s = ambil(t, 'batas')) h.push('<b>batas</b> ' + esc(s));
+  if (!h.length) {
+    const b = (t.body || '').trim();
+    if (b) h.push('<b>deskripsi</b> ' + esc(b.slice(0,120)));
+  }
+  return h;
+}
+
+function gambar() {
+  let totalIP = 0;
+  const pa = projAktif;  // 'all' | 'novel' | 'imagina' | 'umum'
+  KOLOM.forEach(k => {
+    const box = document.getElementById('kol-' + k);
+    box.innerHTML = '';
+    const isi = DATA.filter(t => ((t.kolom || t.status) === k) && (pa === 'all' || (t.meta || {}).project === pa));
+    document.getElementById('h-' + k).textContent = isi.length;
+    if (k === 'in_progress') totalIP = isi.length;
+    if (!isi.length) { box.innerHTML = '<div class="kosong">kosong</div>'; return; }
+    isi.forEach(t => {
+      const st = t.kolom || t.status;
+      const el = document.createElement('div');
+      el.className = 'kartu' + (st==='blocked'?' terblokir':'') + (t.claim_lock?' terklaam':'');
+      el.draggable = true;
+      el.dataset.id = t.id;
+      let h = '<button class="hapus" title="hapus">&times;</button>';
+      h += '<div class="judul">' + esc(t.title) + '</div><div class="meta">';
+      if (t.assignee) h += '<span class="tag blue">pemilik ' + esc(t.assignee) + '</span>';
+      if (t.claim_lock) h += '<span class="tag aktif">terklaim' + (t.claim_expires ? '·'+esc(new Date(t.claim_expires*1000).toLocaleTimeString('id')) : '') + '</span>';
+      if (t.priority) h += '<span class="tag prio">P'+t.priority+'</span>';
+      // time frame + stage (dari task_meta)
+      const m = t.meta || {};
+      if (m.project) h += '<span class="tag proj" title="project">' + esc(m.project) + '</span>';
+      if (m.time_frame) h += '<span class="tag tf">⏱ ' + esc(m.time_frame) + '</span>';
+      if (m.stage) h += '<span class="tag st">▸ ' + esc(m.stage) + '</span>';
+      h += '<span class="tag">'+esc(t.id)+'</span></div>';
+      // progress bar (dari task_progress)
+      const steps = t.progress || [];
+      if (steps.length) {
+        const done = steps.filter(s=>s.done).length;
+        const pct = Math.round(done / steps.length * 100);
+        h += '<div class="prog"><div class="bar"><div class="fill" style="width:'+pct+'%"></div></div>'
+           + '<span class="pct">'+pct+'%</span></div>';
+        h += '<ul class="langkah">'+ steps.map(s=>'<li class="langkah-item '+(s.done?'slesai':'')+'" data-step="'+esc(s.step)+'">'+(s.done?'✓':'○')+' '+esc(s.step)+'</li>').join('') +'</ul>';
+      }
+      const an = anatomi(t);
+      if (an.length) h += '<ul class="anatomi">' + an.map(x=>'<li>'+x+'</li>').join('') + '</ul>';
+      el.innerHTML = h;
+      el.querySelector('.hapus').addEventListener('click', e => {
+        e.stopPropagation();
+        if (!confirm('Hapus "' + t.title + '"?')) return;
+        DATA.splice(DATA.indexOf(t),1); gambar(); kirim('/api/hapus', {id:t.id});
+      });
+      el.addEventListener('click', () => el.classList.toggle('open'));
+      // klik step progress -> toggle done (to-the-end)
+      el.addEventListener('click', e => {
+        const li = e.target.closest && e.target.closest('li.langkah-item');
+        if (!li) return;
+        e.stopPropagation();
+        kirim('/api/progress', {id:t.id, step: li.dataset.step})
+          .then(() => muat());
+      });
+      el.addEventListener('dragstart', e => { nyeret=t; el.classList.add('nyeret');
+        e.dataTransfer.effectAllowed='move'; e.dataTransfer.setData('text/plain',t.id); });
+      el.addEventListener('dragend', () => { el.classList.remove('nyeret'); nyeret=null;
+        document.querySelectorAll('.lewat').forEach(d=>d.classList.remove('lewat')); });
+      box.appendChild(el);
+    });
+  });
+  // pagar WIP: kelipati kolom In Progress kalau lewat
+  const wip = document.querySelector('.kolom[data-status="in_progress"]');
+  wip.style.boxShadow = totalIP > WIP ? '0 0 0 2px var(--err) inset' : '';
+}
+
+KOLOM.forEach(k => {
+  const box = document.getElementById('kol-' + k);
+  box.addEventListener('dragover', e => { e.preventDefault(); box.classList.add('lewat'); });
+  box.addEventListener('dragleave', () => box.classList.remove('lewat'));
+  box.addEventListener('drop', e => {
+    e.preventDefault(); box.classList.remove('lewat');
+    if (!nyeret) return;
+    // satu kartu satu pemilik: kalau drop ke In Progress, set pemilik default
+    const t = nyeret;
+    t.kolom = k;
+    // hermes status: back-map untuk API pindah
+    const hermes = {backlog:'todo',ready:'ready',in_progress:'running',
+      blocked:'blocked',review:'review',done:'done'}[k];
+    t.status = hermes;
+    gambar();
+    kirim('/api/pindah', {id:t.id, status:hermes});
+  });
+  const btn = document.createElement('button');
+  btn.className = 'tambah'; btn.textContent = '+ tambah';
+  btn.addEventListener('click', () => {
+    const judul = prompt('Judul tugas:', '');
+    if (!judul || !judul.trim()) return;
+    // anatomi default dari artikel
+    const body = prompt('Anatomi kartu (opsional):',
+      '\n[hasil] <artefak: PR/berkas/laporan>\n[kriteria] <gimana verifikasinya>\n[batas] <berkas mana yang boleh disentuh>');
+    DATA.unshift({id:'baru', title:judul.trim(), status:{backlog:'todo',ready:'ready',in_progress:'running',
+      blocked:'blocked',review:'review',done:'done'}[k], kolom:k, assignee:null, priority:0, body:body});
+    gambar();
+    kirim('/api/tambah', {title:judul.trim(), status:{backlog:'todo',ready:'ready',in_progress:'running',
+      blocked:'blocked',review:'review',done:'done'}[k], body:body || ''})
+      .then(j => { if (j && j.ok) muat(); });
+  });
+  box.parentNode.appendChild(btn);
+});
+
+async function kirim(url, payload) {
+  const st = document.getElementById('status');
+  try {
+    const r = await fetch(url, {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(payload)});
+    const j = await r.json();
+    st.textContent = j.ok ? 'tersimpan' : ('gagal: ' + (j.error||'?'));
+    return j;
+  } catch (err) { st.textContent = 'mode baca-saja (jalankan --serve untuk simpan)'; return null; }
+}
+
+async function muat() {
+  try {
+    const r = await fetch('/api/tasks');
+    const j = await r.json();
+    DATA.length = 0; DATA.push(...j);
+    gambar();
+    document.getElementById('status').textContent = j.length + ' kartu';
+  } catch (err) {
+    document.getElementById('status').textContent = DATA.length + ' kartu (snapshot statis)';
+  }
+}
+// === tab filter project + baca novel ===
+let projAktif = 'all';
+let novelAktif = null;
+let partAktif = null;
+let NOV = {novels: [], comments: {}};
+
+// === persist state ke URL hash (refresh gak reset) ===
+// format: #baca/<novel> part=<label>   atau   #proj/<all|novel|imagina|umum>
+function simpanHash() {
+  let h = '';
+  if (projAktif === 'baca') {
+    h = '#baca';
+    if (novelAktif) h += '/' + encodeURIComponent(novelAktif);
+    if (partAktif) h += '?part=' + encodeURIComponent(partAktif);
+  } else if (projAktif === 'monitor' || projAktif === 'provmgmt') {
+    h = '#proj/' + projAktif;
+  } else {
+    h = '#proj/' + projAktif;
+  }
+  history.replaceState(null, '', h);
+}
+
+// restore dari hash
+function bacaHash() {
+  const h = location.hash.replace(/^#/, '');
+  if (!h) return;
+  const [ruta, query] = h.split('?');
+  const parts = ruta.split('/');
+  if (parts[0] === 'baca') {
+    projAktif = 'baca';
+    novelAktif = parts[1] ? decodeURIComponent(parts[1]) : null;
+    if (query) {
+      const pm = query.match(/part=([^&]+)/);
+      if (pm) partAktif = decodeURIComponent(pm[1]);
+    }
+  } else if (parts[0] === 'proj') {
+    projAktif = parts[1] || 'all';
+    novelAktif = null; partAktif = null;
+  }
+  // aktifkan tab yang sesuai di DOM
+  document.querySelectorAll('#tabs .tab').forEach(b => {
+    b.classList.toggle('active', b.dataset.proj === projAktif);
+  });
+  // pakai logika view-switching yang sama dengan klik tab,
+  // supaya monitor/provmgmt juga ter-restore dengan benar
+  terapkanView();
+}
+
+// satu pintu buat nge-mount/unmount view sesuai projAktif
+// (dipakai klik tab + bacaHash) — biar konsislen, gak ada reset ke kanban
+function terapkanView() {
+  const papan = document.getElementById('papan');
+  const pa = document.getElementById('papan-appdev');
+  const vn = document.getElementById('view-novel');
+  const vm = document.getElementById('view-monitor');
+  const vpm = document.getElementById('view-provmgmt');
+  if (projAktif === 'baca') {
+    papan.style.display = 'none';
+    pa.style.display = 'none';
+    vn.style.display = '';
+    vm.style.display = 'none';
+    vpm.style.display = 'none';
+    stopMonitorRefresh();
+    stopPMRefresh();
+    muatNovel();
+  } else if (projAktif === 'monitor') {
+    papan.style.display = 'none';
+    pa.style.display = 'none';
+    vn.style.display = 'none';
+    vm.style.display = '';
+    vpm.style.display = 'none';
+    stopPMRefresh();
+    startMonitorRefresh();
+  } else if (projAktif === 'provmgmt') {
+    papan.style.display = 'none';
+    pa.style.display = 'none';
+    vn.style.display = 'none';
+    vm.style.display = 'none';
+    vpm.style.display = '';
+    stopMonitorRefresh();
+    startPMRefresh();
+  } else if (projAktif === 'appdev') {
+    papan.style.display = 'none';
+    pa.style.display = '';
+    vn.style.display = 'none';
+    vm.style.display = 'none';
+    vpm.style.display = 'none';
+    stopMonitorRefresh();
+    stopPMRefresh();
+    startAppdevRefresh();
+  } else {
+    papan.style.display = '';
+    pa.style.display = 'none';
+    vn.style.display = 'none';
+    vm.style.display = 'none';
+    vpm.style.display = 'none';
+    stopMonitorRefresh();
+    stopPMRefresh();
+    stopAppdevRefresh();
+    gambar();
+  }
+}
+
+document.querySelectorAll('#tabs .tab').forEach(b => {
+  b.addEventListener('click', () => {
+    projAktif = b.dataset.proj;
+    document.querySelectorAll('#tabs .tab').forEach(x => x.classList.toggle('active', x === b));
+    if (projAktif === 'baca') {
+      novelAktif = null; partAktif = null;
+    }
+    terapkanView();
+    simpanHash();
+  });
+});
+
+// === App Dev: 12 kolom board ===
+const KOLOM_APP = [{"id": "triage", "label": "Triage & Ide"}, {"id": "backlog", "label": "Backlog"}, {"id": "design", "label": "Design & Arsitektur"}, {"id": "api_dev", "label": "API Development"}, {"id": "ui_dev", "label": "UI Development"}, {"id": "integration", "label": "Integration"}, {"id": "testing", "label": "Testing & QA"}, {"id": "code_review", "label": "Code Review"}, {"id": "deploy", "label": "Deploy & Release"}, {"id": "monitoring", "label": "Monitoring & Ops"}, {"id": "feedback", "label": "Feedback & Improve"}, {"id": "done", "label": "Done"}];
+const APPDEV_MAP = {"triage": "triage", "todo": "triage", "backlog": "backlog", "design": "design", "api": "api_dev", "ui": "ui_dev", "integration": "integration", "test": "testing", "qa": "testing", "review": "code_review", "deploy": "deploy", "ops": "monitoring", "feedback": "feedback", "improve": "feedback", "running": "api_dev", "scheduled": "api_dev", "blocked": "backlog", "ready": "backlog", "done": "done"};
+const VALID_APP = ["triage", "backlog", "design", "api_dev", "ui_dev", "integration", "testing", "code_review", "deploy", "monitoring", "feedback", "done"];
+
+async function muatAppdev() {
+  try {
+    const r = await fetch('/api/appdev');
+    const j = await r.json();
+    // Simpan ke DATA (sudah ada kolom_appdev)
+    DATA.length = 0;
+    DATA.push(...j.tasks);
+    gambarAppdev();
+    document.getElementById('status').textContent = j.tasks.length + ' kartu (app-dev)';
+  } catch (e) {
+    document.getElementById('status').textContent = 'gagal muat app-dev: ' + esc(String(e));
+  }
+}
+
+function gambarAppdev() {
+  KOLOM_APP.forEach(col => {
+    const k = col.id;
+    const box = document.getElementById('kol-' + k + '-app');
+    if (!box) return;
+    box.innerHTML = '';
+    const isi = DATA.filter(t => t.kolom_appdev === k);
+    const h = document.getElementById('h-' + k + '-app');
+    if (h) h.textContent = isi.length;
+    if (!isi.length) { box.innerHTML = '<div class="kosong">kosong</div>'; return; }
+    isi.forEach(t => {
+      const el = document.createElement('div');
+      el.className = 'kartu';
+      el.draggable = true;
+      el.dataset.id = t.id;
+      el.dataset.appdev = k;
+      let hh = '<button class="hapus" title="hapus">&times;</button>';
+      hh += '<div class="judul">' + esc(t.title) + '</div><div class="meta">';
+      if (t.assignee) hh += '<span class="tag blue">pemilik ' + esc(t.assignee) + '</span>';
+      const m = t.meta || {};
+      if (m.stage) hh += '<span class="tag st">▸ ' + esc(m.stage) + '</span>';
+      if (m.project) hh += '<span class="tag proj">' + esc(m.project) + '</span>';
+      hh += '<span class="tag">' + esc(t.id) + '</span></div>';
+      // anatomi (hasil/kriteria/batas)
+      const an = anatomi(t);
+      if (an.length) hh += '<ul class="anatomi">' + an.map(x=>'<li>'+x+'</li>').join('') + '</ul>';
+      el.innerHTML = hh;
+      el.querySelector('.hapus').addEventListener('click', e => {
+        e.stopPropagation();
+        if (!confirm('Hapus "' + t.title + '"?')) return;
+        DATA.splice(DATA.indexOf(t),1); gambarAppdev();
+        kirim('/api/hapus', {id:t.id});
+      });
+      el.addEventListener('click', () => el.classList.toggle('open'));
+      el.addEventListener('dragstart', e => { nyeret=t; el.classList.add('nyeret');
+        e.dataTransfer.effectAllowed='move'; e.dataTransfer.setData('text/plain',t.id); });
+      el.addEventListener('dragend', () => { el.classList.remove('nyeret'); nyeret=null;
+        document.querySelectorAll('.lewat').forEach(d=>d.classList.remove('lewat')); });
+      box.appendChild(el);
+    });
+  });
+  // wire drop zones untuk 12 kolom
+  KOLOM_APP.forEach(col => {
+    const box = document.getElementById('kol-' + col.id + '-app');
+    if (!box) return;
+    box.addEventListener('dragover', e => { e.preventDefault(); box.classList.add('lewat'); });
+    box.addEventListener('dragleave', () => box.classList.remove('lewat'));
+    box.addEventListener('drop', e => {
+      e.preventDefault(); box.classList.remove('lewat');
+      if (!nyeret) return;
+      const t = nyeret;
+      t.kolom_appdev = col.id;
+      // update hermes status sesuai peta balik
+      const hermes = reverseAppdevMap(col.id);
+      t.status = hermes;
+      gambarAppdev();
+      kirim('/api/pindah', {id:t.id, status:hermes, appdev_stage:col.id});
+    });
+    // tombol tambah
+    const btn = document.createElement('button');
+    btn.className = 'tambah'; btn.textContent = '+ tambah ke ' + col.label;
+    btn.addEventListener('click', () => {
+      const judul = prompt('Judul tugas:', '');
+      if (!judul || !judul.trim()) return;
+      const body = prompt('Anatomi kartu (opsional):', '\n[hasil] <artefak: PR/berkas/laporan>\n[kriteria] <gimana verifikasinya>\n[batas] <berkas mana yang boleh disentuh>');
+      DATA.unshift({id:'baru', title:judul.trim(), status:reverseAppdevMap(col.id), kolom_appdev:col.id, assignee:null, priority:0, body:body});
+      gambarAppdev();
+      kirim('/api/tambah', {title:judul.trim(), status:reverseAppdevMap(col.id), body:body || '', appdev_stage:col.id})
+        .then(j => { if (j && j.ok) muatAppdev(); });
+    });
+    box.parentNode.appendChild(btn);
+  });
+}
+
+// Reverse map: kolom app-dev -> hermes status terdekat
+function reverseAppdevMap(colId) {
+  const rev = {
+    "triage":"triage","backlog":"backlog","design":"ready","api_dev":"running",
+    "ui_dev":"running","integration":"running","testing":"running","code_review":"review",
+    "deploy":"running","monitoring":"running","feedback":"ready","done":"done"
+  };
+  return rev[colId] || 'ready';
+}
+
+// Muat ulang otomatis saat di tab app-dev
+function startAppdevRefresh() {
+  muatAppdev();
+  if (window._appdevInterval) clearInterval(window._appdevInterval);
+  window._appdevInterval = setInterval(muatAppdev, 15000);
+}
+function stopAppdevRefresh() {
+  if (window._appdevInterval) { clearInterval(window._appdevInterval); window._appdevInterval = null; }
+}
+
+async function muatNovel() {
+  try {
+    const r = await fetch('/api/novels');
+    NOV = await r.json();
+    renderNovel();
+  } catch (e) {
+    document.getElementById('view-novel').innerHTML = '<div class="kosong">gagal muat novel: ' + esc(String(e)) + '</div>';
+  }
+}
+
+function renderNovel() {
+  const vn = document.getElementById('view-novel');
+  let h = '<div class="novel-grid">';
+  NOV.novels.forEach(n => {
+    const stBadge = n.status === 'selesai' ? '<span class="badge-ok">selesai</span>'
+      : n.status === 'arsip' ? '<span class="badge-info">arsip</span>'
+      : '<span class="badge-warn">in-progress</span>';
+    h += '<div class="novel-card ' + (novelAktif === n.id ? 'aktif' : '') + '" data-slug="' + esc(n.id) + '">'
+      + '<h3>' + esc(n.judul) + '</h3>'
+      + '<div class="st">' + stBadge + ' · ' + esc(n.genre) + '</div>'
+      + '<div class="meta2"><span class="tag2">' + n.n_part + ' part</span>'
+      + '<span class="tag2">' + n.total_kw.toLocaleString('id') + ' kata</span>'
+      + (n.n_komentar ? '<span class="tag2">' + n.n_komentar + ' komentar</span>' : '')
+      + '</div></div>';
+  });
+  h += '</div>';
+  if (novelAktif) h += renderDetail();
+  vn.innerHTML = h;
+  // wire novel cards
+  vn.querySelectorAll('.novel-card').forEach(c => {
+    c.addEventListener('click', () => {
+      novelAktif = c.dataset.slug;
+      partAktif = null;
+      renderNovel();
+      muatPart();
+      simpanHash();
+    });
+  });
+  // wire dropdown part
+  const pselect = vn.querySelector('#part-select');
+  if (pselect) {
+    pselect.addEventListener('change', () => {
+      partAktif = pselect.value || null;
+      muatPart();
+      simpanHash();
+    });
+    // kalau partAktif sudah ada (dari hash refresh), set nilai select + muat
+    if (partAktif) pselect.value = partAktif;
+  }
+  // wire comment submit
+  const cf = vn.querySelector('.comment-form');
+  if (cf) {
+    cf.addEventListener('submit', e => {
+      e.preventDefault();
+      const kat = cf.querySelector('select[name="kategori"]').value;
+      const body = cf.querySelector('textarea[name="body"]').value.trim();
+      const author = cf.querySelector('input[name="author"]').value.trim() || 'user';
+      if (!body) return;
+      kirim('/api/novel-comment', {novel_id: novelAktif, kategori: kat, body: body, author: author})
+        .then(() => muatNovel());
+    });
+  }
+  // kalau partAktif sudah set (dari refresh/hash), muat part sekarang
+  if (partAktif) muatPart();
+}
+
+function renderDetail() {
+  const n = NOV.novels.find(x => x.id === novelAktif);
+  if (!n) return '';
+  let h = '<div class="novel-detail2">';
+  // dropdown pilih part (bukan list panjang)
+  h += '<div class="part-picker"><label>Pilih Part (' + n.n_part + ')</label>'
+    + '<select id="part-select">'
+    + '<option value="">— pilih —</option>';
+  // sort numerik biar bab 2 sebelum bab 10
+  const sorted = n.parts.slice().sort((a,b) => {
+    const na = parseInt((a.label.match(/(\d+)/)||[0])[0]) || 0;
+    const nb = parseInt((b.label.match(/(\d+)/)||[0])[0]) || 0;
+    return na - nb;
+  });
+  sorted.forEach(p => {
+    h += '<option value="' + esc(p.label) + '"' + (partAktif === p.label ? ' selected' : '') + '>'
+      + esc(p.label) + ' (' + p.kw.toLocaleString('id') + ' kata)</option>';
+  });
+  h += '</select></div>';
+  // reader
+  h += '<div id="part-reader" class="part-reader"><em>(pilih part di atas untuk baca)</em></div>';
+  // comment
+  h += '<div class="comment-box"><h4>Komentar — ' + esc(n.judul) + '</h4>';
+  h += '<form class="comment-form">'
+    + '<select name="kategori">'
+    + '<option value="plot">Perubahan Plot</option>'
+    + '<option value="karakter">Penyesuaian Karakter</option>'
+    + '<option value="penyesuaian">Penyesuaian Lain</option>'
+    + '<option value="lain">Umum</option>'
+    + '</select>'
+    + '<textarea name="body" placeholder="Catatan: perubahan plot part selanjutnya, penyesuaian karakter, dll..."></textarea>'
+    + '<input name="author" placeholder="nama (opsional)" style="width:130px">'
+    + '<button type="submit">Kirim</button>'
+    + '</form>';
+  const cms = NOV.comments[n.id] || [];
+  if (cms.length) {
+    cms.forEach(c => {
+      h += '<div class="comment-item"><span class="cat ' + esc(c.kategori) + '">' + esc(c.kategori) + '</span>'
+        + esc(c.body)
+        + '<div class="meta3">oleh ' + esc(c.author) + ' · ' + esc(new Date(c.dibuat * 1000).toLocaleString('id')) + '</div></div>';
+    });
+  } else {
+    h += '<div class="meta3" style="color:var(--text-muted)">Belum ada komentar.</div>';
+  }
+  h += '</div></div>';
+  return h;
+}
+
+async function muatPart() {
+  if (!novelAktif || !partAktif) return;
+  const r = document.getElementById('part-reader');
+  try {
+    const resp = await fetch('/api/novel-part/' + encodeURIComponent(novelAktif) + '/' + encodeURIComponent(partAktif));
+    const j = await resp.json();
+    const n = NOV.novels.find(x => x.id === novelAktif);
+    r.innerHTML = '<h2>' + esc(n ? n.judul : novelAktif) + ' — ' + esc(partAktif) + '</h2>'
+      + '<pre>' + esc(j.isi || '(kosong)') + '</pre>';
+  } catch (e) {
+    r.innerHTML = '<em>gagal baca part: ' + esc(String(e)) + '</em>';
+  }
+}
+
+// === monitoring tab ===
+let MON = {providers: [], models: [], user: {}, recommendations: [], timestamp: 0};
+let monitorInterval = null;
+
+async function muatMonitor() {
+  try {
+    const r = await fetch('/api/monitoring');
+    MON = await r.json();
+    renderMonitor();
+  } catch (e) {
+    document.getElementById('view-monitor').innerHTML = '<div class="kosong">gagal muat monitoring: ' + esc(String(e)) + '</div>';
+  }
+}
+
+function startMonitorRefresh() {
+  if (monitorInterval) clearInterval(monitorInterval);
+  muatMonitor();  // load sekarang
+  monitorInterval = setInterval(muatMonitor, 30000);  // refresh setiap 30 detik
+}
+
+function stopMonitorRefresh() {
+  if (monitorInterval) {
+    clearInterval(monitorInterval);
+    monitorInterval = null;
+  }
+}
+
+function renderMonitor() {
+  const vm = document.getElementById('view-monitor');
+  let h = '<div class="monitor-container">';
+  h += '<h2>📊 Monitoring — Provider & Model Health</h2>';
+  // 1. Provider status
+  h += '<div class="monitor-section"><h3>Provider Status</h3><div class="provider-grid">';
+  MON.providers.forEach(p => {
+    const statusBadge = p.status === 'ok' ? '<span class="badge-ok">OK</span>' : '<span class="badge-warn">DOWN</span>';
+    h += '<div class="provider-card"><h4>' + esc(p.name) + '</h4>'
+      + '<div class="st">' + statusBadge + ' · ' + esc(p.base_url) + '</div>'
+      + '<div class="meta2"><span class="tag2">' + p.models.length + ' models</span></div></div>';
+  });
+  h += '</div></div>';
+  // 2. Model status
+  h += '<div class="monitor-section"><h3>Model Availability (Top 3)</h3><table class="model-table">';
+  h += '<tr><th>Model</th><th>Status</th><th>Last Error</th></tr>';
+  MON.models.forEach(m => {
+    let statusBadge = '';
+    if (m.status === 'ok') statusBadge = '<span class="badge-ok">OK</span>';
+    else if (m.status === 'cooldown') statusBadge = '<span class="badge-warn">COOLDOWN</span>';
+    else if (m.status === 'no-cred') statusBadge = '<span class="badge-err">NO CRED</span>';
+    else statusBadge = '<span class="badge-err">ERROR</span>';
+    h += '<tr><td>' + esc(m.model) + '</td><td>' + statusBadge + '</td><td>' + (m.last_error ? esc(m.last_error) : '—') + '</td></tr>';
+  });
+  h += '</table></div>';
+  // 3. User stats
+  h += '<div class="monitor-section"><h3>User Stats</h3>';
+  h += '<div class="stats-grid">';
+  h += '<div class="stat-card"><span class="stat-num">' + MON.user.task_count + '</span><span class="stat-label">Tasks</span></div>';
+  h += '<div class="stat-card"><span class="stat-num">' + MON.user.novel_count + '</span><span class="stat-label">Novels</span></div>';
+  h += '<div class="stat-card"><span class="stat-num">' + MON.user.part_count + '</span><span class="stat-label">Parts</span></div>';
+  h += '</div></div>';
+  // 4. Rekomendasi
+  h += '<div class="monitor-section"><h3>Rekomendasi Provider</h3>';
+  MON.recommendations.forEach(rec => {
+    const recClass = rec.type === 'info' ? 'rec-info' : 'rec-warn';
+    h += '<div class="rec-item ' + recClass + '">' + esc(rec.message) + '</div>';
+  });
+  h += '</div>';
+  h += '<div class="monitor-footer">Last update: ' + esc(new Date(MON.timestamp * 1000).toLocaleString('id')) + '</div>';
+  h += '</div>';
+  vm.innerHTML = h;
+}
+
+// === provider management tab (delegasi ke modul eksternal /mods/provmgmt.js) ===
+// startPMRefresh / stopPMRefresh dipanggil dari handler tab di atas.
+// Modulnya mendaftarkan diri via window.KanbanModules.provmgmt (start, stop, load).
+function startPMRefresh() {
+  const m = (window.KanbanModules && window.KanbanModules.provmgmt);
+  if (m && m.start) m.start();
+}
+function stopPMRefresh() {
+  const m = (window.KanbanModules && window.KanbanModules.provmgmt);
+  if (m && m.stop) m.stop();
+}
+
+// === init: restore dari hash (refresh gak reset) ===
+if (location.hash) {
+  bacaHash();   // baca #baca/<novel>?part=  atau  #proj/<x>
+} else {
+  gambar();     // default: tab "Semua"
+}
+muat();
+</script>
+</body></html>

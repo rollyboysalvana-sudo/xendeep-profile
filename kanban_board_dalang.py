@@ -1,0 +1,1634 @@
+#!/usr/bin/env python3
+"""Board 6 kolom pola Dalang — baca ~/.hermes/kanban.db asli (nol duplikasi data).
+
+Pola dari dalang.io: satu papan, kartu = unit kerja, protokol claim anti-tabrakan.
+Status Hermes 7 -> Skema Dalang 6 (Backlog = todo/triage; In Progress = running/scheduled):
+
+  Backlog    <- todo, triage
+  Ready      <- ready
+  In Progress <- running, scheduled
+  Blocked    <- blocked
+  Review     <- (manual via board; Hermes belum punya status 'review' native)
+  Done       <- done
+
+Kartu menampilkan anatomi dari artikel: hasil, kriteria terima, batas, pemilik.
+Protokol claim (satu kartu, satu pemilik) + WIP limit + audit task_events.
+
+Pakai:
+  python3 kanban_board_dalang.py            # tulis kanban-dalang.html (statik)
+  python3 kanban_board_dalang.py --serve    # tulis + serve di :8766
+"""
+import json
+import sqlite3
+import sys
+from pathlib import Path
+
+DB = Path.home() / ".hermes" / "kanban.db"
+OUT = Path.home() / "kanban-dalang.html"
+PORT = 8081
+
+# (dalang_status, label, hermes_status_yang_peta_ke_ini)
+KOLOM = [
+    ("backlog",       "Backlog",      ["triage", "todo"]),
+    ("ready",         "Ready",        ["ready"]),
+    ("in_progress",   "In Progress",  ["running", "scheduled"]),
+    ("blocked",       "Blocked",      ["blocked"]),
+    ("review",        "Review",       ["review"]),      # manual
+    ("done",          "Done",         ["done"]),
+]
+
+# ===== PAPAN BARU: 12 KOLAM PENGEMBANGAN APLIKASI =====
+# Peta hermes status -> 12 kolom app-dev (stage workflow)
+KOLOM_APPDEV = [
+    ("triage",       "Triage & Ide",       ["triage", "todo"]),
+    ("backlog",      "Backlog",            []),
+    ("design",       "Design & Arsitektur", []),
+    ("api_dev",      "API Development",     []),
+    ("ui_dev",       "UI Development",      []),
+    ("integration",  "Integration",         []),
+    ("testing",      "Testing & QA",        []),
+    ("code_review",  "Code Review",         ["review"]),
+    ("deploy",       "Deploy & Release",    []),
+    ("monitoring",   "Monitoring & Ops",    []),
+    ("feedback",     "Feedback & Improve",  []),
+    ("done",         "Done",               ["done"]),
+]
+# hermes status -> kolom app-dev (fallback untuk status yang belum di-mapping di atas)
+APPDEV_STATUS_MAP = {
+    "triage": "triage", "todo": "triage", "backlog": "backlog",
+    "design": "design", "api": "api_dev", "ui": "ui_dev",
+    "integration": "integration", "test": "testing", "qa": "testing",
+    "review": "code_review", "deploy": "deploy", "ops": "monitoring",
+    "feedback": "feedback", "improve": "feedback",
+    "running": "api_dev", "scheduled": "api_dev",
+    "blocked": "backlog", "ready": "backlog", "done": "done",
+}
+APPDEV_VALID = [s for s, _, _ in KOLOM_APPDEV]
+VALID = [s for s, _, _ in KOLOM]
+WIP_LIMIT = 3  # maksimal kartu In Progress (pagar wajib)
+
+
+def baca(db_path=DB):
+    if not db_path.exists():
+        return []
+    con = sqlite3.connect(str(db_path))
+    con.row_factory = sqlite3.Row
+    rows = con.execute(
+        "SELECT id, title, body, assignee, status, priority, created_at,"
+        " claim_lock, claim_expires, last_heartbeat_at FROM tasks"
+        " ORDER BY priority DESC, created_at DESC"
+    ).fetchall()
+    # ambil meta per task (time_frame, due_at, stage, total_steps, done_steps)
+    metas = {}
+    try:
+        for m in con.execute("SELECT task_id, time_frame, due_at, stage, total_steps, done_steps, project FROM task_meta"):
+            metas[m["task_id"]] = dict(m)
+    except sqlite3.OperationalError:
+        pass  # task_meta belum ada
+    # ambil progress step per task
+    prog = {}
+    try:
+        for p in con.execute("SELECT task_id, step, done FROM task_progress ORDER BY task_id, at"):
+            prog.setdefault(p["task_id"], []).append({"step": p["step"], "done": p["done"]})
+    except sqlite3.OperationalError:
+        pass
+    con.close()
+    out = []
+    for r in rows:
+        d = dict(r)
+        d["kolom"] = _peta_status(d.get("status"))
+        d["kolom_appdev"] = _peta_appdev(d.get("status"), metas.get(d["id"], {}))
+        d["meta"] = metas.get(d["id"], {})
+        d["progress"] = prog.get(d["id"], [])
+        out.append(d)
+    return out
+
+
+NOVEL_DIR = Path("/root/novel")
+
+# Pola deteksi part/episode per novel
+NOVEL_DIRS = {
+    "pembebas-abadi": ("naskah/pembebas-abadi/", "bab{n}.md"),
+    "sewa-jiwa":      ("naskah/sewa-jiwa/", "bab-{n:02d}.md"),
+    "sang-penimpa":   ("sang-penimpa/", "bab-{n:02d}.md"),
+    "warna-batin":    ("warna-batin/naskah/", "part-{n:03d}.md"),
+    "demonic-king":   ("demonic-king/", "bab-{n:05d}.txt"),
+}
+NOVEL_META = {
+    "pembebas-abadi": ("Pembebas Abadi", "cultivation/xianxia indo", "in-progress"),
+    "sewa-jiwa":      ("Sewa Jiwa", "literer/slice-of-life indo", "selesai"),
+    "sang-penimpa":   ("Sang Penimpa", "cultivation indo", "in-progress"),
+    "warna-batin":    ("Warna Batin", "n/a", "in-progress"),
+    "demonic-king":   ("Demonic King", "xuanhuan EN fan-mtl", "arsip"),
+}
+
+
+def _scan_parts():
+    """Baca semua part/episode per novel dari disk (otomatis).
+    Hanya file naskah (bab/partial), skip panduan/arsip/konsep/outline."""
+    out = {}
+    for slug, (dirn, pola) in NOVEL_DIRS.items():
+        base = NOVEL_DIR / dirn
+        if not base.exists():
+            continue
+        files = [f for f in base.iterdir() if f.is_file() and f.suffix in (".md", ".txt")]
+        # filter: nama harus match pola part (bab-NN / babNN / part-NNN)
+        import re
+        parts = []
+        for f in sorted(files, key=lambda p: p.name):
+            name = f.stem
+            m = re.search(r"(?:bab|part)-?(\d+)$", name, re.IGNORECASE)
+            if not m:
+                continue  # bukan file part (panduan, konsep, arsip, dll)
+            kw = 0
+            try:
+                kw = len(f.read_text(encoding="utf-8", errors="ignore").split())
+            except Exception:
+                pass
+            parts.append({
+                "slug": slug,
+                "label": name,            # pakai nama asli buat display
+                "path": str(f.relative_to(NOVEL_DIR)),
+                "kw": kw,
+            })
+        out[slug] = parts
+    return out
+
+
+def baca_novel(db_path=DB):
+    """Data untuk tab 'Novel': semua part per novel + sinopsis akhir + komentar."""
+    if not db_path.exists():
+        return {"novels": [], "comments": {}}
+    con = sqlite3.connect(str(db_path))
+    con.row_factory = sqlite3.Row
+    cm = {}
+    try:
+        for c in con.execute("SELECT id, novel_id, kategori, body, author, dibuat FROM novel_comment ORDER BY dibuat"):
+            cm.setdefault(c["novel_id"], []).append(dict(c))
+    except sqlite3.OperationalError:
+        pass
+    con.close()
+    parts = _scan_parts()
+    novels = []
+    for slug, plist in parts.items():
+        if not plist:
+            continue
+        judul, genre, status = NOVEL_META.get(slug, (slug.title(), "", ""))
+        total_kw = sum(p["kw"] for p in plist)
+        novels.append({
+            "id": slug,
+            "judul": judul,
+            "genre": genre,
+            "status": status,
+            "n_part": len(plist),
+            "total_kw": total_kw,
+            "parts": plist,           # list semua part (buat baca per part)
+            "n_komentar": len(cm.get(slug, [])),
+        })
+    return {"novels": novels, "comments": cm}
+
+
+def baca_satu_part(slug, label):
+    """Baca 1 part/episode: isi teks + komentar novel tsb."""
+    base = NOVEL_DIR
+    parts = _scan_parts().get(slug, [])
+    isi = ""
+    for p in parts:
+        if p["label"] == label or p["path"].split("/")[-1] == label:
+            fp = base / p["path"]
+            if fp.exists():
+                isi = fp.read_text(encoding="utf-8", errors="ignore")
+            break
+    con = sqlite3.connect(str(DB))
+    con.row_factory = sqlite3.Row
+    cm = [dict(r) for r in con.execute(
+        "SELECT kategori, body, author, dibuat FROM novel_comment WHERE novel_id=? ORDER BY dibuat", (slug,))]
+    con.close()
+    return {"slug": slug, "label": label, "isi": isi, "komentar": cm}
+
+
+def baca_monitoring():
+    """Data untuk tab Monitoring: provider health, model per provider, user stats, rekomendasi."""
+    import subprocess, json, time
+    
+    # Helper: probe a single provider endpoint
+    def probe_provider(name, base_url, models_to_test):
+        try:
+            import http.client, urllib.parse
+            u = urllib.parse.urlparse(base_url + "/chat/completions")
+            conn = http.client.HTTPConnection(u.netloc, timeout=5)
+            body = json.dumps({"model": models_to_test[0], "messages": [{"role": "user", "content": "ping"}], "max_tokens": 1})
+            conn.request("POST", u.path, body, {"Content-Type": "application/json"})
+            r = conn.getresponse()
+            status = "ok" if r.status in (200, 429, 401) else "down"
+            latency = 0
+            conn.close()
+        except Exception as e:
+            status = "down"
+            latency = 0
+        # probe each model
+        model_status = []
+        for model_name in models_to_test:
+            try:
+                u = urllib.parse.urlparse(base_url + "/chat/completions")
+                conn = http.client.HTTPConnection(u.netloc, timeout=5)
+                body = json.dumps({"model": model_name, "messages": [{"role": "user", "content": "test"}], "max_tokens": 1})
+                conn.request("POST", u.path, body, {"Content-Type": "application/json"})
+                r = conn.getresponse()
+                resp_body = r.read().decode('utf-8', errors='ignore')
+                conn.close()
+                if r.status == 200:
+                    mstatus = "ok"
+                    merr = None
+                elif r.status == 429:
+                    try:
+                        err_data = json.loads(resp_body)
+                        reset = err_data.get("error", {}).get("reset_seconds", "?")
+                        merr = f"cooldown {reset}s"
+                    except:
+                        merr = "429 cooldown"
+                    mstatus = "cooldown"
+                elif r.status == 401:
+                    mstatus = "no-cred"
+                    merr = "401 no credentials"
+                elif r.status == 402:
+                    mstatus = "billing"
+                    merr = "402 credits exhausted"
+                else:
+                    mstatus = "error"
+                    merr = f"HTTP {r.status}"
+            except Exception as e:
+                mstatus = "error"
+                merr = str(e)[:60]
+            model_status.append({"model": model_name, "status": mstatus, "last_error": merr})
+        return {
+            "name": name,
+            "base_url": base_url,
+            "status": status,
+            "latency_ms": latency,
+            "models": models_to_test,
+            "model_status": model_status,
+        }
+    
+    # 1. Provider status — probe OmniRoute 20128 + niroute 12900 + ImaginaAppdevel 12700
+    providers = []
+    providers.append(probe_provider(
+        "OmniRoute (localhost:20128)",
+        "http://localhost:20128/v1",
+        ["combo-free", "agnes-3.0-flash", "upstage/solar-mini4"]
+    ))
+    providers.append(probe_provider(
+        "niroute (localhost:12900)",
+        "http://localhost:12900/v1",
+        ["combo-free", "agnes-3.0-flash", "upstage/solar-mini4"]
+    ))
+    providers.append(probe_provider(
+        "Animagi/ImaginaAppdevel (localhost:12700)",
+        "http://localhost:12700/v1",
+        ["combo-free", "agnes-3.0-flash", "upstage/solar-mini4"]
+    ))
+    
+    # 2. Model availability — combined from all providers
+    model_status = []
+    seen = set()
+    for p in providers:
+        for m in p.get("model_status", []):
+            key = f"{p['name']}:{m['model']}"
+            if key not in seen:
+                seen.add(key)
+                model_status.append({"provider": p['name'], "model": m['model'], "status": m['status'], "last_error": m['last_error']})
+    # 3. User stats — count task/novel dari DB
+    con = sqlite3.connect(str(DB))
+    task_count = con.execute("SELECT COUNT(*) FROM tasks").fetchone()[0]
+    novel_count = 5  # hardcode (pembebas, sewa, sang, warna, demonic)
+    part_count = 320  # dari scan sebelumnya
+    con.close()
+    # 4. Rekomendasi — deteksi 429 → suggest provider baru
+    recs = []
+    omni = providers[0] if providers else {}
+    if omni.get("status") == "ok":
+        recs.append({"type": "info", "message": "OmniRoute sehat. Gak perlu provider baru saat ini."})
+    else:
+        recs.append({"type": "warn", "message": "OmniRoute down. Pertimbangkan bikin akun OpenRouter / Anthropic."})
+    return {
+        "providers": providers,
+        "models": model_status,
+        "user": {"task_count": task_count, "novel_count": novel_count, "part_count": part_count},
+        "recommendations": recs,
+        "timestamp": int(time.time()),
+    }
+
+
+def baca_appdev_data():
+    """Data untuk tab App Dev: tasks + mapping 12 kolom + statistik per kolom."""
+    import time as _time
+    tugas = baca_appdev()
+    # Statistik per kolom
+    stat = {s: 0 for s, _, _ in KOLOM_APPDEV}
+    for t in tugas:
+        k = t.get("kolom_appdev", "triage")
+        stat[k] = stat.get(k, 0) + 1
+    return {
+        "tasks": tugas,
+        "kolom": [{"id": s, "label": lbl} for s, lbl, _ in KOLOM_APPDEV],
+        "stat": stat,
+        "timestamp": int(_time.time()),
+    }
+
+
+def baca_provider_mgmt():
+    """Data untuk tab Provider Management: providers, keys, models, routing, health.
+    Sumber data: DB OmniRoute + health endpoint (tanpa auth) + nirouter fallback.
+    """
+    import urllib.request, json as _json, sqlite3 as _sqlite3, time as _time
+    ODB = "/root/.omniroute/storage.sqlite"
+    OMB = "http://localhost:20128"
+    out = {"providers": [], "models": [], "free_models": [], "keys": [], "routing": {},
+           "health": {"circuit_breakers": [], "quota": []}, "timestamp": int(_time.time())}
+
+    # --- 1. Health endpoint (tanpa auth) ---
+    try:
+        with urllib.request.urlopen(OMB + "/api/health", timeout=3) as r:
+            out["omb_health"] = _json.loads(r.read().decode())
+    except Exception as e:
+        out["omb_health"] = {"error": str(e)}
+
+    # --- 2. DB OmniRoute ---
+    db_ok = False
+    try:
+        con = _sqlite3.connect(ODB)
+        con.row_factory = _sqlite3.Row
+
+        # provider_connections -> providers
+        providers = []
+        for r in con.execute("SELECT id, provider, auth_type, name, email, priority, is_active, test_status, error_code, expires_at FROM provider_connections ORDER BY is_active DESC, priority ASC"):
+            d = dict(r)
+            providers.append({"id": d["id"], "provider": d["provider"], "name": d.get("name") or d["provider"],
+                "auth_type": d.get("auth_type",""), "active": bool(d.get("is_active")), "priority": d.get("priority"),
+                "test_status": d.get("test_status"), "error_code": d.get("error_code"), "email": d.get("email"),
+                "expires_at": d.get("expires_at")})
+        out["providers"] = providers
+
+        # Usage 24h per provider
+        try:
+            stats = {}
+            for r in con.execute("SELECT provider, COUNT(*) as calls, SUM(CASE WHEN status < 400 THEN 1 ELSE 0 END) as success, MAX(timestamp) as last_call FROM call_logs WHERE timestamp > datetime('now', '-24 hours') GROUP BY provider ORDER BY calls DESC"):
+                d = dict(r)
+                stats[d["provider"]] = {"calls_24h": d["calls"], "success_24h": d.get("success", 0), "last_call": d.get("last_call")}
+            for p in out["providers"]:
+                p["usage"] = stats.get(p["provider"], {})
+        except _sqlite3.OperationalError:
+            pass
+
+        # Models dari call_logs (distinct, 7 hari)
+        try:
+            models = []
+            for r in con.execute("SELECT DISTINCT model, provider, COUNT(*) as calls, SUM(CASE WHEN status < 400 THEN 1 ELSE 0 END) as success, MAX(timestamp) as last_call FROM call_logs WHERE timestamp > datetime('now', '-7 days') GROUP BY model, provider ORDER BY calls DESC LIMIT 100"):
+                d = dict(r)
+                models.append({"model": d["model"], "provider": d.get("provider"), "calls_7d": d["calls"], "success_7d": d.get("success",0), "last_call": d.get("last_call")})
+            out["models"] = models
+        except _sqlite3.OperationalError:
+            pass
+
+        # Combos -> routing
+        try:
+            combos = []
+            for r in con.execute("SELECT id, name, data FROM combos ORDER BY sort_order"):
+                d = dict(r)
+                try:
+                    data = _json.loads(d["data"]) if isinstance(d["data"], str) else d["data"]
+                except Exception:
+                    data = d.get("data")
+                models_list = data.get("models", []) if isinstance(data, dict) else []
+                # Ekstrak model name dari setiap item
+                extracted = []
+                for m in models_list:
+                    if isinstance(m, dict):
+                        extracted.append({"id": m.get("id"), "name": m.get("model"), "provider": m.get("providerId"), "weight": m.get("weight")})
+                    else:
+                        extracted.append(str(m))
+                combos.append({"id": d["id"], "name": d["name"], "models": extracted})
+            out["combos"] = combos
+        except _sqlite3.OperationalError:
+            out["combos"] = []
+
+        # API keys (redacted)
+        try:
+            keys = []
+            for r in con.execute("SELECT id, name, is_active, last_used_at, created_at FROM api_keys ORDER BY is_active DESC"):
+                d = dict(r)
+                keys.append({"id": d["id"], "name": d["name"], "active": bool(d.get("is_active")), "last_used_at": d.get("last_used_at"), "created_at": d.get("created_at")})
+            out["keys"] = keys
+        except _sqlite3.OperationalError:
+            pass
+
+        # Circuit breakers
+        try:
+            cbs = [dict(r) for r in con.execute("SELECT name, state, failure_count, last_failure_time FROM domain_circuit_breakers ORDER BY last_failure_time DESC")]
+            out["health"]["circuit_breakers"] = cbs
+        except _sqlite3.OperationalError:
+            pass
+
+        # Usage 24h summary
+        try:
+            usage = [dict(r) for r in con.execute("SELECT provider, model, COUNT(*) as calls, SUM(CASE WHEN status < 400 THEN 1 ELSE 0 END) as success FROM usage_history WHERE timestamp > datetime('now', '-24 hours') GROUP BY provider, model ORDER BY calls DESC LIMIT 30")]
+            out["usage_24h"] = usage
+        except _sqlite3.OperationalError:
+            out["usage_24h"] = []
+
+        # Errors 1h
+        try:
+            errors = [dict(r) for r in con.execute("SELECT provider, COUNT(*) as errors FROM call_logs WHERE status >= 400 AND timestamp > datetime('now', '-1 hours') GROUP BY provider ORDER BY errors DESC LIMIT 10")]
+            out["errors_1h"] = errors
+        except _sqlite3.OperationalError:
+            out["errors_1h"] = []
+
+        # Free models (nama mengandung free)
+        out["free_models"] = [m for m in out["models"] if "free" in (m.get("model","") or "").lower()]
+        out["model_summary"] = {"total": len(out["models"]), "free": len(out["free_models"]), "active_7d": sum(1 for m in out["models"] if m.get("calls_7d", 0) > 0)}
+
+        con.close()
+        db_ok = True
+    except Exception as e:
+        out["health"]["db_error"] = str(e)
+
+    # --- 3. Nirouter fallback (jika DB gagal) ---
+    if not db_ok:
+        NIRROUTER = "http://localhost:20130"
+        def _fetch_nirouter(path):
+            try:
+                with urllib.request.urlopen(NIRROUTER + path, timeout=3) as r:
+                    return _json.loads(r.read().decode())
+            except Exception:
+                return {}
+        prov = _fetch_nirouter("/providers")
+        if prov: out["providers"] = prov.get("providers", [])
+        keys_n = _fetch_nirouter("/providers/keys")
+        if keys_n: out["keys"] = keys_n.get("keys", [])
+        models_n = _fetch_nirouter("/models")
+        if models_n: out["models"] = models_n.get("models", [])
+
+    # Routing dari combos
+    out["routing"] = {c["name"]: c.get("models", []) for c in out.get("combos", [])}
+    out["db_source"] = "omniroute" if db_ok else ("nirouter" if out.get("providers") else "none")
+    return out
+
+
+def set_provider_key(provider, key):
+    """Set API key untuk provider tertentu via nirouter."""
+    import urllib.request, json as _json
+    NIRROUTER = "http://localhost:20130"
+    data = _json.dumps({"provider": provider, "key": key}).encode()
+    req = urllib.request.Request(
+        NIRROUTER + "/providers/keys/set",
+        data=data,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return _json.loads(r.read().decode())
+    except Exception as e:
+        return {"error": str(e)}
+
+
+def add_provider_account(provider, name, key):
+    """Tambah akun baru (multi-akun) untuk provider via nirouter /providers/add-account."""
+    import urllib.request, json as _json
+    NIRROUTER = "http://localhost:20130"
+    data = _json.dumps({"provider": provider, "name": name, "key": key}).encode()
+    req = urllib.request.Request(
+        NIRROUTER + "/providers/add-account",
+        data=data,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return _json.loads(r.read().decode())
+    except urllib.error.HTTPError as e:
+        try:
+            return _json.loads(e.read().decode())
+        except Exception:
+            return {"error": str(e)}
+    except Exception as e:
+        return {"error": str(e)}
+
+
+def _peta_status(hermes_status):
+    for s, _, dst in KOLOM:
+        if hermes_status in dst:
+            return s
+    return "ready"
+
+
+def _peta_appdev(hermes_status, task_meta=None):
+    """Peta task ke kolom 12 app-dev. Prioritas: stage dari task_meta -> hermes status -> fallback."""
+    # 1. stage eksplisit dari task_meta (contoh: "design", "api", "ui", "deploy")
+    meta_stage = ""
+    if task_meta:
+        meta_stage = str(task_meta.get("stage") or "").lower()
+    if meta_stage and meta_stage in APPDEV_STATUS_MAP:
+        return APPDEV_STATUS_MAP[meta_stage]
+    # 2. hermes status native
+    if hermes_status in APPDEV_STATUS_MAP:
+        return APPDEV_STATUS_MAP[hermes_status]
+    # 3. fallback: semua yang belum jelas -> triage
+    return "triage"
+
+
+def baca_appdev(db_path=DB):
+    """Versi baca() dengan mapping 12 kolom app-dev. Baca() sudah include kolom_appdev."""
+    return baca(db_path)
+
+
+def render(tasks):
+    data = json.dumps(tasks, ensure_ascii=False)
+    # kolom html + anotasi WIP
+    kolom_html = ""
+    for s, label, _dst in KOLOM:
+        wip = ' <span class="wip">WIP ' + str(WIP_LIMIT) + '</span>' if s == "in_progress" else ""
+        kolom_html += (
+            f'<section class="kolom" data-status="{s}">'
+            f'<h2>{label}{wip}<span class="hitung" id="h-{s}">0</span></h2>'
+            f'<div class="drop" id="kol-{s}"></div></section>'
+        )
+    # 12 kolom app-dev
+    kolom_appdev_html = ""
+    for s, label, _dst in KOLOM_APPDEV:
+        kolom_appdev_html += (
+            f'<section class="kolom" data-appdev="{s}">'
+            f'<h2>{label}<span class="hitung" id="h-{s}-app">0</span></h2>'
+            f'<div class="drop" id="kol-{s}-app"></div></section>'
+        )
+
+    return f"""<!doctype html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kanban Dalang — {len(tasks)} kartu</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+* {{ box-sizing:border-box; }}
+:root {{
+  --bg:#0f0f10; --bg-alt:#151517; --surface:#1c1c1f; --surface-2:#232327;
+  --border:#2a2a2e; --border-sub:#333338;
+  --text:#f2ede8; --text-muted:#8a8580;
+  --brand:#e56a4a; --brand-2:#ee8d6a; --brand-3:#f4b59c;
+  --brand-100:#3a241c; --brand-200:#55352a; --accent:#f97815;
+  --ok:#3fb950; --warn:#f97815; --err:#f85149; --review:#d29922; --blue:#58a6ff;
+  --warm:0 2px 12px -2px #00000066;
+}}
+body {{ margin:0; color:var(--text); background:linear-gradient(180deg,var(--bg) 0%,var(--bg-alt) 100%);
+  font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif; min-height:100vh; }}
+header {{ padding:14px 18px; border-bottom:1px solid var(--border);
+  display:flex; gap:14px; align-items:center; flex-wrap:wrap; position:sticky; top:0; z-index:9;
+  background:color-mix(in oklab,var(--surface) 80%,transparent); backdrop-filter:blur(12px); }}
+.logo {{ width:9px; height:9px; border-radius:50%; background:var(--brand);
+  box-shadow:0 0 0 4px color-mix(in oklab,var(--brand) 22%,transparent); }}
+h1 {{ font-size:15px; margin:0; font-weight:800; letter-spacing:.01em; }}
+h1 span {{ color:var(--brand); }}
+#status {{ font-size:12px; color:var(--text-muted); font-weight:500; }}
+.tabs {{ display:flex; gap:4px; padding:3px; background:var(--surface-2); border-radius:10px; }}
+.tab {{ border:none; background:transparent; color:var(--text-muted); font-size:11.5px; font-weight:600;
+  padding:5px 11px; border-radius:8px; cursor:pointer; white-space:nowrap; }}
+.tab:hover {{ color:var(--text); }}
+.tab.active {{ background:var(--brand); color:#fff; box-shadow:0 1px 4px -1px var(--brand); }}
+.tag.proj {{ background:color-mix(in oklab,var(--blue) 10%,transparent);
+  border-color:color-mix(in oklab,var(--blue) 25%,transparent); color:var(--blue); font-weight:600; }}
+.tab.baca-novel {{ color:var(--brand); font-weight:700; }}
+.tab.baca-novel.active {{ background:var(--brand); color:#fff; }}
+.tab.monitor {{ color:var(--blue); font-weight:700; }}
+.tab.monitor.active {{ background:var(--blue); color:#fff; }}
+/* === monitoring view === */
+#view-monitor {{ padding:14px 18px; }}
+.monitor-container {{ max-width:1200px; margin:0 auto; }}
+.monitor-container h2 {{ margin:0 0 18px; font-size:18px; color:var(--text); }}
+.monitor-section {{ background:var(--surface); border:1px solid var(--border); border-radius:12px;
+  padding:14px 18px; margin-bottom:14px; }}
+.monitor-section h3 {{ margin:0 0 12px; font-size:14px; color:var(--text-muted); text-transform:uppercase;
+  letter-spacing:.05em; font-weight:600; }}
+.provider-grid {{ display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:12px; }}
+.provider-card {{ background:var(--surface-2); border:1px solid var(--border); border-radius:10px; padding:12px; }}
+.provider-card h4 {{ margin:0 0 6px; font-size:13px; color:var(--text); }}
+.provider-card .st {{ font-size:11px; color:var(--text-muted); }}
+.provider-card .meta2 {{ margin-top:8px; display:flex; gap:6px; font-size:10px; }}
+.model-table {{ width:100%; border-collapse:collapse; }}
+.model-table th {{ text-align:left; font-size:11px; color:var(--text-muted); padding:8px; border-bottom:1px solid var(--border); }}
+.model-table td {{ padding:8px; font-size:12px; color:var(--text); border-bottom:1px solid var(--border-sub); }}
+.stats-grid {{ display:grid; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:12px; }}
+.stat-card {{ background:var(--surface-2); border:1px solid var(--border); border-radius:10px; padding:16px; text-align:center; }}
+.stat-num {{ display:block; font-size:28px; font-weight:700; color:var(--brand); }}
+.stat-label {{ display:block; font-size:11px; color:var(--text-muted); margin-top:4px; text-transform:uppercase; letter-spacing:.05em; }}
+.rec-item {{ padding:10px 14px; margin-bottom:8px; border-radius:8px; font-size:13px; }}
+.rec-info {{ background:color-mix(in oklab,var(--blue) 12%,transparent); color:var(--blue); border:1px solid var(--blue); }}
+.rec-warn {{ background:color-mix(in oklab,var(--warn) 12%,transparent); color:var(--warn); border:1px solid var(--warn); }}
+.monitor-footer {{ margin-top:14px; font-size:11px; color:var(--text-muted); text-align:center; }}
+.tab.provmgmt {{ color:#d8ff00; font-weight:700; }}
+.tab.provmgmt.active {{ background:#d8ff00; color:#0f0f14; }}
+.tab.appdev {{ color:#c586c0; font-weight:700; }}
+.tab.appdev.active {{ background:#c586c0; color:#0f0f14; }}
+/* === provider management view === */
+#view-provmgmt {{ padding:14px 18px; }}
+.pm-container {{ max-width:1200px; margin:0 auto; }}
+.pm-section {{ background:var(--surface); border:1px solid var(--border); border-radius:12px;
+  padding:14px 18px; margin-bottom:14px; }}
+.pm-section h3 {{ margin:0 0 12px; font-size:14px; color:var(--text-muted); text-transform:uppercase;
+  letter-spacing:.05em; font-weight:600; }}
+.pm-summary {{ display:flex; gap:12px; margin-bottom:16px; flex-wrap:wrap; }}
+.pm-stat {{ background:var(--surface-2); border:1px solid var(--border); border-radius:10px;
+  padding:12px 20px; text-align:center; min-width:100px; }}
+.pm-stat .num {{ font-size:24px; font-weight:700; color:var(--brand); }}
+.pm-stat .lbl {{ font-size:10px; color:var(--text-muted); text-transform:uppercase; margin-top:4px; }}
+.pm-prov-grid {{ display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:10px; }}
+.pm-prov-card {{ background:var(--surface-2); border:1px solid var(--border); border-radius:10px;
+  padding:12px; border-left:3px solid #444; }}
+.pm-prov-card.st-active {{ border-left-color:var(--ok); }}
+.pm-prov-card.st-inactive {{ border-left-color:var(--err); }}
+.pm-prov-card.st-banned {{ border-left-color:var(--err); }}
+.pm-prov-card.st-rate-limited {{ border-left-color:var(--warn); }}
+.pm-prov-card.st-backoff {{ border-left-color:var(--warn); }}
+.pm-prov-name {{ font-weight:700; font-size:14px; margin-bottom:4px; }}
+.pm-prov-meta {{ display:flex; gap:6px; flex-wrap:wrap; font-size:10.5px; color:var(--text-muted); }}
+.pm-prov-meta .pm-badge {{ padding:2px 6px; border-radius:4px; font-weight:600; }}
+.pm-prov-meta .pm-badge.free {{ background:color-mix(in oklab,#d8ff00 14%,transparent);
+  color:#d8ff00; border:1px solid color-mix(in oklab,#d8ff00 35%,transparent); }}
+.pm-prov-meta .pm-badge.need-key {{ background:color-mix(in oklab,var(--err) 14%,transparent);
+  color:var(--err); border:1px solid color-mix(in oklab,var(--err) 35%,transparent); }}
+.pm-prov-meta .pm-badge.ok-key {{ background:color-mix(in oklab,var(--ok) 14%,transparent);
+  color:var(--ok); border:1px solid color-mix(in oklab,var(--ok) 35%,transparent); }}
+.pm-prov-meta .pm-badge.no-key {{ background:color-mix(in oklab,var(--warn) 14%,transparent);
+  color:var(--warn); border:1px solid color-mix(in oklab,var(--warn) 35%,transparent); }}
+.pm-key-box {{ background:var(--surface-2); border:1px solid var(--border); border-radius:10px;
+  padding:12px; margin-bottom:10px; }}
+.pm-key-box .pm-key-label {{ display:flex; gap:8px; align-items:center; font-weight:700; margin-bottom:8px; }}
+.pm-key-box form {{ display:flex; gap:8px; }}
+.pm-key-box input[type=password] {{ flex:1; background:var(--bg); border:1px solid var(--border);
+  border-radius:8px; padding:8px 12px; color:var(--text); font-size:12px; font-family:inherit; }}
+.pm-key-box input[type=password]:focus {{ outline:none; border-color:var(--brand); }}
+.pm-key-box button {{ background:var(--brand); color:#fff; border:none; border-radius:8px;
+  padding:8px 16px; font-weight:700; cursor:pointer; font-size:12px; font-family:inherit; }}
+.pm-key-box button:hover {{ background:var(--brand-2); }}
+.pm-key-fb {{ font-size:11px; margin-top:6px; min-height:16px; }}
+.pm-key-fb.ok {{ color:var(--ok); }}
+.pm-key-fb.err {{ color:var(--err); }}
+.pm-model-table {{ width:100%; border-collapse:collapse; }}
+.pm-model-table th {{ text-align:left; font-size:11px; color:var(--text-muted);
+  padding:8px; border-bottom:1px solid var(--border); }}
+.pm-model-table td {{ padding:8px; font-size:12px; color:var(--text); border-bottom:1px solid var(--border-sub); }}
+.pm-model-table .num {{ text-align:right; color:var(--text-muted); }}
+.pm-model-table .ctr {{ text-align:center; }}
+.pm-footer {{ margin-top:14px; font-size:11px; color:var(--text-muted); text-align:center; }}
+/* === view novel (baca per part + komentar) === */
+#view-novel {{ padding:14px 18px; }}
+.novel-grid {{ display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:12px; margin-bottom:14px; }}
+.novel-card {{ background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:12px;
+  cursor:pointer; transition:border-color .12s,transform .12s; }}
+.novel-card:hover {{ border-color:var(--brand-200); transform:translateY(-1px); }}
+.novel-card.aktif {{ border-color:var(--brand); box-shadow:0 0 0 3px color-mix(in oklab,var(--brand) 22%,transparent); }}
+.novel-card h3 {{ margin:0 0 4px; font-size:14px; color:var(--text); }}
+.novel-card .st {{ font-size:10.5px; color:var(--text-muted); }}
+.novel-card .meta2 {{ margin-top:8px; display:flex; gap:6px; flex-wrap:wrap; font-size:10px; color:var(--text-muted); }}
+.novel-card .tag2 {{ background:var(--surface-2); border:1px solid var(--border-sub); padding:2px 6px; border-radius:5px; }}
+.badge-ok {{ color:var(--ok); }} .badge-warn {{ color:var(--warn); }} .badge-info {{ color:var(--blue); }} .badge-err {{ color:var(--err); }}
+.novel-detail {{ display:grid; grid-template-columns:220px 1fr; gap:14px; }}
+@media (max-width:700px) {{ .novel-detail {{ grid-template-columns:1fr; }} }}
+.part-picker {{ display:flex; align-items:center; gap:10px; margin-bottom:12px;
+  background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:10px 14px; }}
+.part-picker label {{ font-size:11px; color:var(--text-muted); text-transform:uppercase;
+  letter-spacing:.04em; white-space:nowrap; font-weight:600; }}
+.part-picker select {{ flex:1; background:var(--surface-2); color:var(--text);
+  border:1px solid var(--border); border-radius:8px; padding:8px 10px; font-size:13px; font-family:inherit; }}
+.novel-detail2 {{ display:flex; flex-direction:column; gap:0; }}
+.part-list {{ background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:10px; max-height:60vh; overflow:auto; }}
+.part-list h4 {{ margin:0 0 8px; font-size:12px; color:var(--text-muted); text-transform:uppercase; letter-spacing:.05em; }}
+.part-item {{ padding:7px 9px; border-radius:8px; cursor:pointer; font-size:12.5px; color:var(--text); }}
+.part-item:hover {{ background:var(--surface-2); }}
+.part-item.aktif {{ background:color-mix(in oklab,var(--brand) 16%,transparent); color:var(--brand-3); font-weight:600; }}
+.part-item .kw {{ float:right; font-size:10px; color:var(--text-muted); }}
+.part-reader {{ background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:18px 22px;
+  max-height:60vh; overflow:auto; line-height:1.7; font-size:14px; color:var(--text); }}
+.part-reader h2 {{ font-size:16px; color:var(--brand-3); margin-top:0; }}
+.part-reader pre {{ white-space:pre-wrap; word-wrap:break-word; font-family:inherit; }}
+.comment-box {{ margin-top:14px; background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:14px; }}
+.comment-box h4 {{ margin:0 0 10px; font-size:12px; color:var(--text-muted); text-transform:uppercase; }}
+.comment-form {{ display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; }}
+.comment-form select, .comment-form textarea, .comment-form input {{ background:var(--surface-2); color:var(--text);
+  border:1px solid var(--border); border-radius:8px; padding:7px 9px; font-size:12.5px; font-family:inherit; }}
+.comment-form textarea {{ flex:1 1 200px; min-height:44px; resize:vertical; }}
+.comment-form button {{ background:var(--brand); color:#fff; border:none; border-radius:8px; padding:7px 16px;
+  font-size:12.5px; font-weight:600; cursor:pointer; }}
+.comment-item {{ padding:9px 0; border-top:1px solid var(--border); font-size:13px; }}
+.comment-item .cat {{ display:inline-block; font-size:10px; padding:2px 6px; border-radius:5px; margin-right:6px;
+  background:color-mix(in oklab,var(--blue) 14%,transparent); color:var(--blue); }}
+.comment-item .cat.plot {{ background:color-mix(in oklab,var(--warn) 14%,transparent); color:var(--warn); }}
+.comment-item .cat.karakter {{ background:color-mix(in oklab,var(--ok) 14%,transparent); color:var(--ok); }}
+.comment-item .meta3 {{ margin-top:4px; font-size:10.5px; color:var(--text-muted); }}
+.legend {{ font-size:11px; color:var(--text-muted); display:flex; gap:10px; flex-wrap:wrap; margin-left:auto; }}
+.legend b {{ color:var(--text); font-weight:600; }}
+button {{ background:var(--surface); color:var(--text); border:1px solid var(--border);
+  padding:7px 13px; border-radius:9px; font-size:12.5px; cursor:pointer; font-family:inherit; font-weight:600; }}
+button:hover {{ background:var(--brand-100); border-color:var(--brand-200); color:var(--brand); }}
+#papan {{ display:flex; gap:14px; padding:18px; overflow-x:auto; align-items:flex-start; min-height:calc(100vh - 64px); }}
+.kolom {{ flex:0 0 292px; background:color-mix(in oklab,var(--surface) 60%,transparent);
+  border:1px solid var(--border); border-radius:14px; padding:12px; box-shadow:var(--warm); }}
+.kolom h2 {{ font-size:11px; margin:0 0 11px; letter-spacing:.08em; text-transform:uppercase;
+  color:var(--text-muted); font-weight:700; display:flex; align-items:center; gap:8px; }}
+.kolom h2::before {{ content:''; width:8px; height:8px; border-radius:2px; background:var(--brand); }}
+.kolom[data-status="done"] h2::before {{ background:var(--ok); }}
+.kolom[data-status="blocked"] h2::before {{ background:var(--err); }}
+.kolom[data-status="review"] h2::before {{ background:var(--review); }}
+.kolom[data-status="ready"] h2::before {{ background:var(--blue); }}
+.hitung {{ margin-left:auto; background:var(--brand-100); color:var(--brand);
+  padding:1.5px 8px; border-radius:20px; font-size:10.5px; font-weight:700; }}
+.wip {{ font-size:9.5px; color:var(--warn); border:1px solid var(--warn); border-radius:5px; padding:1px 5px; font-weight:700; }}
+.drop {{ min-height:48px; display:flex; flex-direction:column; gap:9px; }}
+.drop.lewat {{ outline:2px dashed var(--brand-3); outline-offset:4px; border-radius:10px;
+  background:color-mix(in oklab,var(--brand) 7%,transparent); }}
+.kartu {{ background:var(--surface); border:1px solid var(--border); border-radius:11px;
+  padding:12px; cursor:grab; font-size:13px; line-height:1.45; transition:transform .12s,box-shadow .12s,border-color .12s; }}
+.kartu:hover {{ border-color:var(--brand-200); transform:translateY(-1px); box-shadow:var(--warm); }}
+.kartu:active {{ cursor:grabbing; transform:scale(.98); }}
+.kartu.nyeret {{ opacity:.3; }}
+.kartu.terblokir {{ border-left:3px solid var(--err); }}
+.kartu.terklaim {{ border-left:3px solid var(--accent); }}
+.judul {{ font-weight:600; color:var(--text); padding-right:14px; }}
+.meta {{ margin-top:8px; display:flex; gap:5px; flex-wrap:wrap; font-size:10.5px; color:var(--text-muted); }}
+.tag {{ background:var(--surface-2); border:1px solid var(--border-sub); padding:2px 6px;
+  border-radius:6px; font-weight:500; }}
+.tag.aktif {{ background:color-mix(in oklab,var(--ok) 14%,transparent);
+  border-color:color-mix(in oklab,var(--ok) 40%,transparent); color:var(--ok); font-weight:700; }}
+.tag.warn {{ background:color-mix(in oklab,var(--warn) 14%,transparent);
+  border-color:color-mix(in oklab,var(--warn) 40%,transparent); color:var(--warn); font-weight:700; }}
+.tag.blue {{ background:color-mix(in oklab,var(--blue) 14%,transparent);
+  border-color:color-mix(in oklab,var(--blue) 40%,transparent); color:var(--blue); font-weight:700; }}
+.tag.prio {{ background:color-mix(in oklab,var(--accent) 14%,transparent);
+  border-color:color-mix(in oklab,var(--accent) 40%,transparent); color:var(--accent); font-weight:700; }}
+.tag.tf {{ background:color-mix(in oklab,var(--ok) 12%,transparent);
+  border-color:color-mix(in oklab,var(--ok) 30%,transparent); color:var(--ok); font-weight:700; }}
+.tag.st {{ background:color-mix(in oklab,var(--brand) 14%,transparent);
+  border-color:color-mix(in oklab,var(--brand) 35%,transparent); color:var(--brand); font-weight:600; }}
+.prog {{ display:flex; align-items:center; gap:6px; margin-top:8px; }}
+.prog .bar {{ flex:1; height:6px; background:var(--surface-2); border-radius:4px; overflow:hidden; }}
+.prog .fill {{ height:100%; background:var(--ok); transition:width .3s; }}
+.prog .pct {{ font-size:10px; color:var(--text-muted); font-weight:700; min-width:28px; text-align:right; }}
+.langkah {{ list-style:none; margin:6px 0 0; padding:0; font-size:10.5px; color:var(--text-muted);
+  display:none; }}
+.kartu.open .langkah {{ display:block; }}
+.langkah li {{ margin:1px 0; line-height:1.4; }}
+.langkah li.slesai {{ color:var(--ok); }}
+.anatomi {{ margin-top:7px; font-size:11px; color:var(--text-muted); display:none; }}
+.anatomi li {{ margin:2px 0 2px 14px; }}
+.kartu.open .anatomi {{ display:block; }}
+.kartu.open {{ cursor:pointer; }}
+.hapus {{ float:right; background:none; border:none; color:var(--text-muted); font-size:15px;
+  line-height:1; padding:0 2px; cursor:pointer; opacity:0; transition:opacity .12s; }}
+.kartu:hover .hapus {{ opacity:.7; }} .hapus:hover {{ color:var(--err); opacity:1; }}
+.kosong {{ font-size:11.5px; color:var(--text-muted); padding:10px 4px; font-style:italic; opacity:.5; }}
+.tambah {{ width:100%; margin-top:9px; text-align:left; padding:8px 11px; font-size:12.5px;
+  color:var(--text-muted); background:transparent; border:1.5px dashed var(--border);
+  border-radius:10px; font-weight:500; }}
+.tambah:hover {{ color:var(--brand); border-color:var(--brand-3); box-shadow:none; }}
+::-webkit-scrollbar {{ width:7px; height:7px; }}
+::-webkit-scrollbar-thumb {{ background:color-mix(in oklab,var(--brand) 35%,transparent); border-radius:4px; }}
+</style>
+<link rel="stylesheet" href="/mods/provmgmt.css">
+</head>
+<body>
+<header>
+  <div class="logo"></div>
+  <h1>Kanban <span>Dalang</span></h1>
+  <span id="status"></span>
+  <div class="tabs" id="tabs">
+    <button class="tab active" data-proj="all">Semua</button>
+    <button class="tab" data-proj="novel">Novel</button>
+    <button class="tab" data-proj="imagina">ImaginaDevApp</button>
+    <button class="tab" data-proj="umum">Proses</button>
+    <button class="tab baca-novel" data-proj="baca">📖 Baca Novel</button>
+    <button class="tab monitor" data-proj="monitor">📊 Monitoring</button>
+    <button class="tab provmgmt" data-proj="provmgmt">⚙️ Providers</button>
+    <button class="tab appdev" data-proj="appdev">🚀 App Dev (12 Kolom)</button>
+  </div>
+  <div class="legend">
+    <span><b>satu kartu, satu pemilik</b></span>
+    <span>claim atomik</span>
+    <span>WIP limit</span>
+    <span>audit task_events</span>
+  </div>
+  <button onclick="muat()" style="margin-left:auto">Muat ulang</button>
+</header>
+<div id="papan">{kolom_html}</div>
+<div id="papan-appdev" style="display:none">{kolom_appdev_html}</div>
+<div id="view-novel" style="display:none"></div>
+<div id="view-monitor" style="display:none"></div>
+<div id="view-provmgmt" style="display:none"></div>
+<script>
+// Modul tab opsional: di-load terpisah, update file = reload, tidak ganggu app utama
+document.write('<script src="/mods/provmgmt.js">' + '</' + 'script>');
+</script>
+<script>
+const DATA = {data};
+const KOLOM = {json.dumps(VALID)};
+const WIP = {WIP_LIMIT};
+let nyeret = null;
+
+function esc(s) {{ const d=document.createElement('div'); d.textContent=s==null?'':s; return d.innerHTML; }}
+// parse anatomi kartu dari body: cari pola [hasil:] [kriteria:] [batas:]
+function ambil(t, key) {{
+  const b = t.body || '';
+  const idx = b.toLowerCase().indexOf('[' + key + ']');
+  if (idx < 0) return '';
+  const after = b.slice(idx + key.length + 2);      // lewat dari "[key]"
+  const cut = after.indexOf(String.fromCharCode(10));  // char 10 = newline
+  const firstLine = cut < 0 ? after : after.slice(0, cut);
+  return firstLine.trim();
+}}
+function anatomi(t) {{
+  const h = [];
+  let s;
+  if (s = ambil(t, 'hasil')) h.push('<b>hasil</b> ' + esc(s));
+  if (s = ambil(t, 'kriteria')) h.push('<b>kriteria</b> ' + esc(s));
+  if (s = ambil(t, 'batas')) h.push('<b>batas</b> ' + esc(s));
+  if (!h.length) {{
+    const b = (t.body || '').trim();
+    if (b) h.push('<b>deskripsi</b> ' + esc(b.slice(0,120)));
+  }}
+  return h;
+}}
+
+function gambar() {{
+  let totalIP = 0;
+  const pa = projAktif;  // 'all' | 'novel' | 'imagina' | 'umum'
+  KOLOM.forEach(k => {{
+    const box = document.getElementById('kol-' + k);
+    box.innerHTML = '';
+    const isi = DATA.filter(t => ((t.kolom || t.status) === k) && (pa === 'all' || (t.meta || {{}}).project === pa));
+    document.getElementById('h-' + k).textContent = isi.length;
+    if (k === 'in_progress') totalIP = isi.length;
+    if (!isi.length) {{ box.innerHTML = '<div class="kosong">kosong</div>'; return; }}
+    isi.forEach(t => {{
+      const st = t.kolom || t.status;
+      const el = document.createElement('div');
+      el.className = 'kartu' + (st==='blocked'?' terblokir':'') + (t.claim_lock?' terklaam':'');
+      el.draggable = true;
+      el.dataset.id = t.id;
+      let h = '<button class="hapus" title="hapus">&times;</button>';
+      h += '<div class="judul">' + esc(t.title) + '</div><div class="meta">';
+      if (t.assignee) h += '<span class="tag blue">pemilik ' + esc(t.assignee) + '</span>';
+      if (t.claim_lock) h += '<span class="tag aktif">terklaim' + (t.claim_expires ? '·'+esc(new Date(t.claim_expires*1000).toLocaleTimeString('id')) : '') + '</span>';
+      if (t.priority) h += '<span class="tag prio">P'+t.priority+'</span>';
+      // time frame + stage (dari task_meta)
+      const m = t.meta || {{}};
+      if (m.project) h += '<span class="tag proj" title="project">' + esc(m.project) + '</span>';
+      if (m.time_frame) h += '<span class="tag tf">⏱ ' + esc(m.time_frame) + '</span>';
+      if (m.stage) h += '<span class="tag st">▸ ' + esc(m.stage) + '</span>';
+      h += '<span class="tag">'+esc(t.id)+'</span></div>';
+      // progress bar (dari task_progress)
+      const steps = t.progress || [];
+      if (steps.length) {{
+        const done = steps.filter(s=>s.done).length;
+        const pct = Math.round(done / steps.length * 100);
+        h += '<div class="prog"><div class="bar"><div class="fill" style="width:'+pct+'%"></div></div>'
+           + '<span class="pct">'+pct+'%</span></div>';
+        h += '<ul class="langkah">'+ steps.map(s=>'<li class="langkah-item '+(s.done?'slesai':'')+'" data-step="'+esc(s.step)+'">'+(s.done?'✓':'○')+' '+esc(s.step)+'</li>').join('') +'</ul>';
+      }}
+      const an = anatomi(t);
+      if (an.length) h += '<ul class="anatomi">' + an.map(x=>'<li>'+x+'</li>').join('') + '</ul>';
+      el.innerHTML = h;
+      el.querySelector('.hapus').addEventListener('click', e => {{
+        e.stopPropagation();
+        if (!confirm('Hapus "' + t.title + '"?')) return;
+        DATA.splice(DATA.indexOf(t),1); gambar(); kirim('/api/hapus', {{id:t.id}});
+      }});
+      el.addEventListener('click', () => el.classList.toggle('open'));
+      // klik step progress -> toggle done (to-the-end)
+      el.addEventListener('click', e => {{
+        const li = e.target.closest && e.target.closest('li.langkah-item');
+        if (!li) return;
+        e.stopPropagation();
+        kirim('/api/progress', {{id:t.id, step: li.dataset.step}})
+          .then(() => muat());
+      }});
+      el.addEventListener('dragstart', e => {{ nyeret=t; el.classList.add('nyeret');
+        e.dataTransfer.effectAllowed='move'; e.dataTransfer.setData('text/plain',t.id); }});
+      el.addEventListener('dragend', () => {{ el.classList.remove('nyeret'); nyeret=null;
+        document.querySelectorAll('.lewat').forEach(d=>d.classList.remove('lewat')); }});
+      box.appendChild(el);
+    }});
+  }});
+  // pagar WIP: kelipati kolom In Progress kalau lewat
+  const wip = document.querySelector('.kolom[data-status="in_progress"]');
+  wip.style.boxShadow = totalIP > WIP ? '0 0 0 2px var(--err) inset' : '';
+}}
+
+KOLOM.forEach(k => {{
+  const box = document.getElementById('kol-' + k);
+  box.addEventListener('dragover', e => {{ e.preventDefault(); box.classList.add('lewat'); }});
+  box.addEventListener('dragleave', () => box.classList.remove('lewat'));
+  box.addEventListener('drop', e => {{
+    e.preventDefault(); box.classList.remove('lewat');
+    if (!nyeret) return;
+    // satu kartu satu pemilik: kalau drop ke In Progress, set pemilik default
+    const t = nyeret;
+    t.kolom = k;
+    // hermes status: back-map untuk API pindah
+    const hermes = {{backlog:'todo',ready:'ready',in_progress:'running',
+      blocked:'blocked',review:'review',done:'done'}}[k];
+    t.status = hermes;
+    gambar();
+    kirim('/api/pindah', {{id:t.id, status:hermes}});
+  }});
+  const btn = document.createElement('button');
+  btn.className = 'tambah'; btn.textContent = '+ tambah';
+  btn.addEventListener('click', () => {{
+    const judul = prompt('Judul tugas:', '');
+    if (!judul || !judul.trim()) return;
+    // anatomi default dari artikel
+    const body = prompt('Anatomi kartu (opsional):',
+      '\\n[hasil] <artefak: PR/berkas/laporan>\\n[kriteria] <gimana verifikasinya>\\n[batas] <berkas mana yang boleh disentuh>');
+    DATA.unshift({{id:'baru', title:judul.trim(), status:{{backlog:'todo',ready:'ready',in_progress:'running',
+      blocked:'blocked',review:'review',done:'done'}}[k], kolom:k, assignee:null, priority:0, body:body}});
+    gambar();
+    kirim('/api/tambah', {{title:judul.trim(), status:{{backlog:'todo',ready:'ready',in_progress:'running',
+      blocked:'blocked',review:'review',done:'done'}}[k], body:body || ''}})
+      .then(j => {{ if (j && j.ok) muat(); }});
+  }});
+  box.parentNode.appendChild(btn);
+}});
+
+async function kirim(url, payload) {{
+  const st = document.getElementById('status');
+  try {{
+    const r = await fetch(url, {{method:'POST', headers:{{'Content-Type':'application/json'}},
+      body: JSON.stringify(payload)}});
+    const j = await r.json();
+    st.textContent = j.ok ? 'tersimpan' : ('gagal: ' + (j.error||'?'));
+    return j;
+  }} catch (err) {{ st.textContent = 'mode baca-saja (jalankan --serve untuk simpan)'; return null; }}
+}}
+
+async function muat() {{
+  try {{
+    const r = await fetch('/api/tasks');
+    const j = await r.json();
+    DATA.length = 0; DATA.push(...j);
+    gambar();
+    document.getElementById('status').textContent = j.length + ' kartu';
+  }} catch (err) {{
+    document.getElementById('status').textContent = DATA.length + ' kartu (snapshot statis)';
+  }}
+}}
+// === tab filter project + baca novel ===
+let projAktif = 'all';
+let novelAktif = null;
+let partAktif = null;
+let NOV = {{novels: [], comments: {{}}}};
+
+// === persist state ke URL hash (refresh gak reset) ===
+// format: #baca/<novel> part=<label>   atau   #proj/<all|novel|imagina|umum>
+function simpanHash() {{
+  let h = '';
+  if (projAktif === 'baca') {{
+    h = '#baca';
+    if (novelAktif) h += '/' + encodeURIComponent(novelAktif);
+    if (partAktif) h += '?part=' + encodeURIComponent(partAktif);
+  }} else if (projAktif === 'monitor' || projAktif === 'provmgmt') {{
+    h = '#proj/' + projAktif;
+  }} else {{
+    h = '#proj/' + projAktif;
+  }}
+  history.replaceState(null, '', h);
+}}
+
+// restore dari hash
+function bacaHash() {{
+  const h = location.hash.replace(/^#/, '');
+  if (!h) return;
+  const [ruta, query] = h.split('?');
+  const parts = ruta.split('/');
+  if (parts[0] === 'baca') {{
+    projAktif = 'baca';
+    novelAktif = parts[1] ? decodeURIComponent(parts[1]) : null;
+    if (query) {{
+      const pm = query.match(/part=([^&]+)/);
+      if (pm) partAktif = decodeURIComponent(pm[1]);
+    }}
+  }} else if (parts[0] === 'proj') {{
+    projAktif = parts[1] || 'all';
+    novelAktif = null; partAktif = null;
+  }}
+  // aktifkan tab yang sesuai di DOM
+  document.querySelectorAll('#tabs .tab').forEach(b => {{
+    b.classList.toggle('active', b.dataset.proj === projAktif);
+  }});
+  // pakai logika view-switching yang sama dengan klik tab,
+  // supaya monitor/provmgmt juga ter-restore dengan benar
+  terapkanView();
+}}
+
+// satu pintu buat nge-mount/unmount view sesuai projAktif
+// (dipakai klik tab + bacaHash) — biar konsislen, gak ada reset ke kanban
+function terapkanView() {{
+  const papan = document.getElementById('papan');
+  const pa = document.getElementById('papan-appdev');
+  const vn = document.getElementById('view-novel');
+  const vm = document.getElementById('view-monitor');
+  const vpm = document.getElementById('view-provmgmt');
+  if (projAktif === 'baca') {{
+    papan.style.display = 'none';
+    pa.style.display = 'none';
+    vn.style.display = '';
+    vm.style.display = 'none';
+    vpm.style.display = 'none';
+    stopMonitorRefresh();
+    stopPMRefresh();
+    muatNovel();
+  }} else if (projAktif === 'monitor') {{
+    papan.style.display = 'none';
+    pa.style.display = 'none';
+    vn.style.display = 'none';
+    vm.style.display = '';
+    vpm.style.display = 'none';
+    stopPMRefresh();
+    startMonitorRefresh();
+  }} else if (projAktif === 'provmgmt') {{
+    papan.style.display = 'none';
+    pa.style.display = 'none';
+    vn.style.display = 'none';
+    vm.style.display = 'none';
+    vpm.style.display = '';
+    stopMonitorRefresh();
+    startPMRefresh();
+  }} else if (projAktif === 'appdev') {{
+    papan.style.display = 'none';
+    pa.style.display = '';
+    vn.style.display = 'none';
+    vm.style.display = 'none';
+    vpm.style.display = 'none';
+    stopMonitorRefresh();
+    stopPMRefresh();
+    startAppdevRefresh();
+  }} else {{
+    papan.style.display = '';
+    pa.style.display = 'none';
+    vn.style.display = 'none';
+    vm.style.display = 'none';
+    vpm.style.display = 'none';
+    stopMonitorRefresh();
+    stopPMRefresh();
+    stopAppdevRefresh();
+    gambar();
+  }}
+}}
+
+document.querySelectorAll('#tabs .tab').forEach(b => {{
+  b.addEventListener('click', () => {{
+    projAktif = b.dataset.proj;
+    document.querySelectorAll('#tabs .tab').forEach(x => x.classList.toggle('active', x === b));
+    if (projAktif === 'baca') {{
+      novelAktif = null; partAktif = null;
+    }}
+    terapkanView();
+    simpanHash();
+  }});
+}});
+
+// === App Dev: 12 kolom board ===
+const KOLOM_APP = {json.dumps([{"id":s,"label":lbl} for s,lbl,_ in KOLOM_APPDEV])};
+const APPDEV_MAP = {json.dumps(APPDEV_STATUS_MAP)};
+const VALID_APP = {json.dumps(APPDEV_VALID)};
+
+async function muatAppdev() {{
+  try {{
+    const r = await fetch('/api/appdev');
+    const j = await r.json();
+    // Simpan ke DATA (sudah ada kolom_appdev)
+    DATA.length = 0;
+    DATA.push(...j.tasks);
+    gambarAppdev();
+    document.getElementById('status').textContent = j.tasks.length + ' kartu (app-dev)';
+  }} catch (e) {{
+    document.getElementById('status').textContent = 'gagal muat app-dev: ' + esc(String(e));
+  }}
+}}
+
+function gambarAppdev() {{
+  KOLOM_APP.forEach(col => {{
+    const k = col.id;
+    const box = document.getElementById('kol-' + k + '-app');
+    if (!box) return;
+    box.innerHTML = '';
+    const isi = DATA.filter(t => t.kolom_appdev === k);
+    const h = document.getElementById('h-' + k + '-app');
+    if (h) h.textContent = isi.length;
+    if (!isi.length) {{ box.innerHTML = '<div class="kosong">kosong</div>'; return; }}
+    isi.forEach(t => {{
+      const el = document.createElement('div');
+      el.className = 'kartu';
+      el.draggable = true;
+      el.dataset.id = t.id;
+      el.dataset.appdev = k;
+      let hh = '<button class="hapus" title="hapus">&times;</button>';
+      hh += '<div class="judul">' + esc(t.title) + '</div><div class="meta">';
+      if (t.assignee) hh += '<span class="tag blue">pemilik ' + esc(t.assignee) + '</span>';
+      const m = t.meta || {{}};
+      if (m.stage) hh += '<span class="tag st">▸ ' + esc(m.stage) + '</span>';
+      if (m.project) hh += '<span class="tag proj">' + esc(m.project) + '</span>';
+      hh += '<span class="tag">' + esc(t.id) + '</span></div>';
+      // anatomi (hasil/kriteria/batas)
+      const an = anatomi(t);
+      if (an.length) hh += '<ul class="anatomi">' + an.map(x=>'<li>'+x+'</li>').join('') + '</ul>';
+      el.innerHTML = hh;
+      el.querySelector('.hapus').addEventListener('click', e => {{
+        e.stopPropagation();
+        if (!confirm('Hapus "' + t.title + '"?')) return;
+        DATA.splice(DATA.indexOf(t),1); gambarAppdev();
+        kirim('/api/hapus', {{id:t.id}});
+      }});
+      el.addEventListener('click', () => el.classList.toggle('open'));
+      el.addEventListener('dragstart', e => {{ nyeret=t; el.classList.add('nyeret');
+        e.dataTransfer.effectAllowed='move'; e.dataTransfer.setData('text/plain',t.id); }});
+      el.addEventListener('dragend', () => {{ el.classList.remove('nyeret'); nyeret=null;
+        document.querySelectorAll('.lewat').forEach(d=>d.classList.remove('lewat')); }});
+      box.appendChild(el);
+    }});
+  }});
+  // wire drop zones untuk 12 kolom
+  KOLOM_APP.forEach(col => {{
+    const box = document.getElementById('kol-' + col.id + '-app');
+    if (!box) return;
+    box.addEventListener('dragover', e => {{ e.preventDefault(); box.classList.add('lewat'); }});
+    box.addEventListener('dragleave', () => box.classList.remove('lewat'));
+    box.addEventListener('drop', e => {{
+      e.preventDefault(); box.classList.remove('lewat');
+      if (!nyeret) return;
+      const t = nyeret;
+      t.kolom_appdev = col.id;
+      // update hermes status sesuai peta balik
+      const hermes = reverseAppdevMap(col.id);
+      t.status = hermes;
+      gambarAppdev();
+      kirim('/api/pindah', {{id:t.id, status:hermes, appdev_stage:col.id}});
+    }});
+    // tombol tambah
+    const btn = document.createElement('button');
+    btn.className = 'tambah'; btn.textContent = '+ tambah ke ' + col.label;
+    btn.addEventListener('click', () => {{
+      const judul = prompt('Judul tugas:', '');
+      if (!judul || !judul.trim()) return;
+      const body = prompt('Anatomi kartu (opsional):', '\\n[hasil] <artefak: PR/berkas/laporan>\\n[kriteria] <gimana verifikasinya>\\n[batas] <berkas mana yang boleh disentuh>');
+      DATA.unshift({{id:'baru', title:judul.trim(), status:reverseAppdevMap(col.id), kolom_appdev:col.id, assignee:null, priority:0, body:body}});
+      gambarAppdev();
+      kirim('/api/tambah', {{title:judul.trim(), status:reverseAppdevMap(col.id), body:body || '', appdev_stage:col.id}})
+        .then(j => {{ if (j && j.ok) muatAppdev(); }});
+    }});
+    box.parentNode.appendChild(btn);
+  }});
+}}
+
+// Reverse map: kolom app-dev -> hermes status terdekat
+function reverseAppdevMap(colId) {{
+  const rev = {{
+    "triage":"triage","backlog":"backlog","design":"ready","api_dev":"running",
+    "ui_dev":"running","integration":"running","testing":"running","code_review":"review",
+    "deploy":"running","monitoring":"running","feedback":"ready","done":"done"
+  }};
+  return rev[colId] || 'ready';
+}}
+
+// Muat ulang otomatis saat di tab app-dev
+function startAppdevRefresh() {{
+  muatAppdev();
+  if (window._appdevInterval) clearInterval(window._appdevInterval);
+  window._appdevInterval = setInterval(muatAppdev, 15000);
+}}
+function stopAppdevRefresh() {{
+  if (window._appdevInterval) {{ clearInterval(window._appdevInterval); window._appdevInterval = null; }}
+}}
+
+async function muatNovel() {{
+  try {{
+    const r = await fetch('/api/novels');
+    NOV = await r.json();
+    renderNovel();
+  }} catch (e) {{
+    document.getElementById('view-novel').innerHTML = '<div class="kosong">gagal muat novel: ' + esc(String(e)) + '</div>';
+  }}
+}}
+
+function renderNovel() {{
+  const vn = document.getElementById('view-novel');
+  let h = '<div class="novel-grid">';
+  NOV.novels.forEach(n => {{
+    const stBadge = n.status === 'selesai' ? '<span class="badge-ok">selesai</span>'
+      : n.status === 'arsip' ? '<span class="badge-info">arsip</span>'
+      : '<span class="badge-warn">in-progress</span>';
+    h += '<div class="novel-card ' + (novelAktif === n.id ? 'aktif' : '') + '" data-slug="' + esc(n.id) + '">'
+      + '<h3>' + esc(n.judul) + '</h3>'
+      + '<div class="st">' + stBadge + ' · ' + esc(n.genre) + '</div>'
+      + '<div class="meta2"><span class="tag2">' + n.n_part + ' part</span>'
+      + '<span class="tag2">' + n.total_kw.toLocaleString('id') + ' kata</span>'
+      + (n.n_komentar ? '<span class="tag2">' + n.n_komentar + ' komentar</span>' : '')
+      + '</div></div>';
+  }});
+  h += '</div>';
+  if (novelAktif) h += renderDetail();
+  vn.innerHTML = h;
+  // wire novel cards
+  vn.querySelectorAll('.novel-card').forEach(c => {{
+    c.addEventListener('click', () => {{
+      novelAktif = c.dataset.slug;
+      partAktif = null;
+      renderNovel();
+      muatPart();
+      simpanHash();
+    }});
+  }});
+  // wire dropdown part
+  const pselect = vn.querySelector('#part-select');
+  if (pselect) {{
+    pselect.addEventListener('change', () => {{
+      partAktif = pselect.value || null;
+      muatPart();
+      simpanHash();
+    }});
+    // kalau partAktif sudah ada (dari hash refresh), set nilai select + muat
+    if (partAktif) pselect.value = partAktif;
+  }}
+  // wire comment submit
+  const cf = vn.querySelector('.comment-form');
+  if (cf) {{
+    cf.addEventListener('submit', e => {{
+      e.preventDefault();
+      const kat = cf.querySelector('select[name="kategori"]').value;
+      const body = cf.querySelector('textarea[name="body"]').value.trim();
+      const author = cf.querySelector('input[name="author"]').value.trim() || 'user';
+      if (!body) return;
+      kirim('/api/novel-comment', {{novel_id: novelAktif, kategori: kat, body: body, author: author}})
+        .then(() => muatNovel());
+    }});
+  }}
+  // kalau partAktif sudah set (dari refresh/hash), muat part sekarang
+  if (partAktif) muatPart();
+}}
+
+function renderDetail() {{
+  const n = NOV.novels.find(x => x.id === novelAktif);
+  if (!n) return '';
+  let h = '<div class="novel-detail2">';
+  // dropdown pilih part (bukan list panjang)
+  h += '<div class="part-picker"><label>Pilih Part (' + n.n_part + ')</label>'
+    + '<select id="part-select">'
+    + '<option value="">— pilih —</option>';
+  // sort numerik biar bab 2 sebelum bab 10
+  const sorted = n.parts.slice().sort((a,b) => {{
+    const na = parseInt((a.label.match(/(\\d+)/)||[0])[0]) || 0;
+    const nb = parseInt((b.label.match(/(\\d+)/)||[0])[0]) || 0;
+    return na - nb;
+  }});
+  sorted.forEach(p => {{
+    h += '<option value="' + esc(p.label) + '"' + (partAktif === p.label ? ' selected' : '') + '>'
+      + esc(p.label) + ' (' + p.kw.toLocaleString('id') + ' kata)</option>';
+  }});
+  h += '</select></div>';
+  // reader
+  h += '<div id="part-reader" class="part-reader"><em>(pilih part di atas untuk baca)</em></div>';
+  // comment
+  h += '<div class="comment-box"><h4>Komentar — ' + esc(n.judul) + '</h4>';
+  h += '<form class="comment-form">'
+    + '<select name="kategori">'
+    + '<option value="plot">Perubahan Plot</option>'
+    + '<option value="karakter">Penyesuaian Karakter</option>'
+    + '<option value="penyesuaian">Penyesuaian Lain</option>'
+    + '<option value="lain">Umum</option>'
+    + '</select>'
+    + '<textarea name="body" placeholder="Catatan: perubahan plot part selanjutnya, penyesuaian karakter, dll..."></textarea>'
+    + '<input name="author" placeholder="nama (opsional)" style="width:130px">'
+    + '<button type="submit">Kirim</button>'
+    + '</form>';
+  const cms = NOV.comments[n.id] || [];
+  if (cms.length) {{
+    cms.forEach(c => {{
+      h += '<div class="comment-item"><span class="cat ' + esc(c.kategori) + '">' + esc(c.kategori) + '</span>'
+        + esc(c.body)
+        + '<div class="meta3">oleh ' + esc(c.author) + ' · ' + esc(new Date(c.dibuat * 1000).toLocaleString('id')) + '</div></div>';
+    }});
+  }} else {{
+    h += '<div class="meta3" style="color:var(--text-muted)">Belum ada komentar.</div>';
+  }}
+  h += '</div></div>';
+  return h;
+}}
+
+async function muatPart() {{
+  if (!novelAktif || !partAktif) return;
+  const r = document.getElementById('part-reader');
+  try {{
+    const resp = await fetch('/api/novel-part/' + encodeURIComponent(novelAktif) + '/' + encodeURIComponent(partAktif));
+    const j = await resp.json();
+    const n = NOV.novels.find(x => x.id === novelAktif);
+    r.innerHTML = '<h2>' + esc(n ? n.judul : novelAktif) + ' — ' + esc(partAktif) + '</h2>'
+      + '<pre>' + esc(j.isi || '(kosong)') + '</pre>';
+  }} catch (e) {{
+    r.innerHTML = '<em>gagal baca part: ' + esc(String(e)) + '</em>';
+  }}
+}}
+
+// === monitoring tab ===
+let MON = {{providers: [], models: [], user: {{}}, recommendations: [], timestamp: 0}};
+let monitorInterval = null;
+
+async function muatMonitor() {{
+  try {{
+    const r = await fetch('/api/monitoring');
+    MON = await r.json();
+    renderMonitor();
+  }} catch (e) {{
+    document.getElementById('view-monitor').innerHTML = '<div class="kosong">gagal muat monitoring: ' + esc(String(e)) + '</div>';
+  }}
+}}
+
+function startMonitorRefresh() {{
+  if (monitorInterval) clearInterval(monitorInterval);
+  muatMonitor();  // load sekarang
+  monitorInterval = setInterval(muatMonitor, 30000);  // refresh setiap 30 detik
+}}
+
+function stopMonitorRefresh() {{
+  if (monitorInterval) {{
+    clearInterval(monitorInterval);
+    monitorInterval = null;
+  }}
+}}
+
+function renderMonitor() {{
+  const vm = document.getElementById('view-monitor');
+  let h = '<div class="monitor-container">';
+  h += '<h2>📊 Monitoring — Provider & Model Health</h2>';
+  // 1. Provider status
+  h += '<div class="monitor-section"><h3>Provider Status</h3><div class="provider-grid">';
+  MON.providers.forEach(p => {{
+    const statusBadge = p.status === 'ok' ? '<span class="badge-ok">OK</span>' : '<span class="badge-warn">DOWN</span>';
+    h += '<div class="provider-card"><h4>' + esc(p.name) + '</h4>'
+      + '<div class="st">' + statusBadge + ' · ' + esc(p.base_url) + '</div>'
+      + '<div class="meta2"><span class="tag2">' + p.models.length + ' models</span></div></div>';
+  }});
+  h += '</div></div>';
+  // 2. Model status
+  h += '<div class="monitor-section"><h3>Model Availability (Top 3)</h3><table class="model-table">';
+  h += '<tr><th>Model</th><th>Status</th><th>Last Error</th></tr>';
+  MON.models.forEach(m => {{
+    let statusBadge = '';
+    if (m.status === 'ok') statusBadge = '<span class="badge-ok">OK</span>';
+    else if (m.status === 'cooldown') statusBadge = '<span class="badge-warn">COOLDOWN</span>';
+    else if (m.status === 'no-cred') statusBadge = '<span class="badge-err">NO CRED</span>';
+    else statusBadge = '<span class="badge-err">ERROR</span>';
+    h += '<tr><td>' + esc(m.model) + '</td><td>' + statusBadge + '</td><td>' + (m.last_error ? esc(m.last_error) : '—') + '</td></tr>';
+  }});
+  h += '</table></div>';
+  // 3. User stats
+  h += '<div class="monitor-section"><h3>User Stats</h3>';
+  h += '<div class="stats-grid">';
+  h += '<div class="stat-card"><span class="stat-num">' + MON.user.task_count + '</span><span class="stat-label">Tasks</span></div>';
+  h += '<div class="stat-card"><span class="stat-num">' + MON.user.novel_count + '</span><span class="stat-label">Novels</span></div>';
+  h += '<div class="stat-card"><span class="stat-num">' + MON.user.part_count + '</span><span class="stat-label">Parts</span></div>';
+  h += '</div></div>';
+  // 4. Rekomendasi
+  h += '<div class="monitor-section"><h3>Rekomendasi Provider</h3>';
+  MON.recommendations.forEach(rec => {{
+    const recClass = rec.type === 'info' ? 'rec-info' : 'rec-warn';
+    h += '<div class="rec-item ' + recClass + '">' + esc(rec.message) + '</div>';
+  }});
+  h += '</div>';
+  h += '<div class="monitor-footer">Last update: ' + esc(new Date(MON.timestamp * 1000).toLocaleString('id')) + '</div>';
+  h += '</div>';
+  vm.innerHTML = h;
+}}
+
+// === provider management tab (delegasi ke modul eksternal /mods/provmgmt.js) ===
+// startPMRefresh / stopPMRefresh dipanggil dari handler tab di atas.
+// Modulnya mendaftarkan diri via window.KanbanModules.provmgmt (start, stop, load).
+function startPMRefresh() {{
+  const m = (window.KanbanModules && window.KanbanModules.provmgmt);
+  if (m && m.start) m.start();
+}}
+function stopPMRefresh() {{
+  const m = (window.KanbanModules && window.KanbanModules.provmgmt);
+  if (m && m.stop) m.stop();
+}}
+
+// === init: restore dari hash (refresh gak reset) ===
+if (location.hash) {{
+  bacaHash();   // baca #baca/<novel>?part=  atau  #proj/<x>
+}} else {{
+  gambar();     // default: tab "Semua"
+}}
+muat();
+</script>
+</body></html>
+"""
+
+
+def serve(port=PORT):
+    import http.server
+    import socketserver
+
+    class H(http.server.SimpleHTTPRequestHandler):
+        def _json(self, obj, code=200):
+            b = json.dumps(obj, ensure_ascii=False).encode()
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(b)))
+            self.end_headers()
+            self.wfile.write(b)
+
+        def do_GET(self):
+            import urllib.parse
+            path = urllib.parse.urlparse(self.path).path
+            if path in ("/", "/index.html"):
+                b = render(baca()).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Cache-Control", "no-store, must-revalidate")
+                self.send_header("Content-Length", str(len(b)))
+                self.end_headers()
+                self.wfile.write(b)
+            elif path == "/api/tasks":
+                self._json(baca())
+            elif path == "/api/novels":
+                self._json(baca_novel())
+            elif path == "/api/monitoring":
+                self._json(baca_monitoring())
+            elif path == "/api/appdev":
+                self._json(baca_appdev_data())
+            elif path == "/api/provider-mgmt":
+                self._json(baca_provider_mgmt())
+            elif path.startswith("/api/novel-part"):
+                # /api/novel-part/<slug>/<label>
+                seg = [s for s in path.split("/") if s]
+                if len(seg) == 4 and seg[0] == "api" and seg[1] == "novel-part":
+                    self._json(baca_satu_part(seg[2], seg[3]))
+                else:
+                    self.send_error(404)
+            elif path.startswith("/mods/"):
+                # Sajikan modul JS/CSS dari /root/kanban_mods/
+                fname = Path(path.split("/mods/")[-1])
+                if ".." in fname.parts:
+                    self.send_error(400)
+                    return
+                fpath = Path("/root/kanban_mods") / fname.name
+                if not fpath.exists() or not fpath.is_file():
+                    self.send_error(404)
+                    return
+                b = fpath.read_bytes()
+                ctype = "application/javascript" if fname.suffix == ".js" else "text/css"
+                self.send_response(200)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Cache-Control", "no-store, must-revalidate")
+                self.send_header("Content-Length", str(len(b)))
+                self.end_headers()
+                self.wfile.write(b)
+            else:
+                self.send_error(404)
+
+        def do_POST(self):
+            n = int(self.headers.get("Content-Length", 0))
+            try:
+                req = json.loads(self.rfile.read(n) or b"{}")
+                con = sqlite3.connect(str(DB))
+                if self.path == "/api/pindah":
+                    tid, status = req["id"], req["status"]
+                    if status not in VALID + ["review"]:
+                        raise ValueError(f"status tidak sah: {status}")
+                    # hermes gak punya 'review' native -> simpan ke body flag + status ready
+                    if status == "review":
+                        con.execute(
+                            "UPDATE tasks SET status='ready' WHERE id=?", (tid,))
+                    else:
+                        cur = con.execute(
+                            "UPDATE tasks SET status=? WHERE id=?", (status, tid))
+                        # Simpan appdev_stage jika dikirim
+                        appdev_stage = (req.get("appdev_stage") or "").strip()
+                        if appdev_stage:
+                            import time as _t
+                            con.execute(
+                                "INSERT INTO task_meta (task_id, stage, project, updated_at) VALUES (?,?,?,?)"
+                                " ON CONFLICT(task_id) DO UPDATE SET stage=excluded.stage, updated_at=excluded.updated_at",
+                                (tid, appdev_stage, "appdev", int(_t.time())))
+                        con.commit()
+                        ok = cur.rowcount > 0
+                        self._json({"ok": ok, **({} if ok else {"error": "id tak ada"})})
+                        return
+                    con.commit()
+                    self._json({"ok": True})
+                elif self.path == "/api/tambah":
+                    import time, uuid
+                    judul = (req.get("title") or "").strip()
+                    status = req.get("status", "backlog")
+                    body = req.get("body") or ""
+                    if not judul:
+                        raise ValueError("judul kosong")
+                    # back-map dalang -> hermes
+                    hermes = {"backlog": "todo", "ready": "ready", "in_progress": "running",
+                              "blocked": "blocked", "review": "ready", "done": "done"}[status]
+                    tid = "t_" + uuid.uuid4().hex[:8]
+                    con.execute(
+                        "INSERT INTO tasks (id,title,body,status,priority,created_at,created_by,workspace_kind)"
+                        " VALUES (?,?,?,?,?,?,?,?)",
+                        (tid, judul, body, hermes, 0, int(time.time()), "board-dalang", "kanban"))
+                    # Simpan appdev_stage ke task_meta jika ada
+                    appdev_stage = (req.get("appdev_stage") or "").strip()
+                    if appdev_stage:
+                        con.execute(
+                            "INSERT INTO task_meta (task_id, stage, project, updated_at) VALUES (?,?,?,?)"
+                            " ON CONFLICT(task_id) DO UPDATE SET stage=excluded.stage, updated_at=excluded.updated_at",
+                            (tid, appdev_stage, "appdev", int(time.time())))
+                    con.commit()
+                    self._json({"ok": True, "id": tid})
+                elif self.path == "/api/hapus":
+                    cur = con.execute("DELETE FROM tasks WHERE id=?", (req["id"],))
+                    con.commit()
+                    self._json({"ok": cur.rowcount > 0})
+                elif self.path == "/api/progress":
+                    # toggle step: {id, step}  -> set done=1; jika sudah done -> 0
+                    tid, step = req.get("id"), req.get("step")
+                    import time as _t
+                    nowi = int(_t.time())
+                    # upsert task_progress
+                    con.execute(
+                        "INSERT INTO task_progress (task_id, step, done, at) VALUES (?,?,0,?)"
+                        " ON CONFLICT DO NOTHING", (tid, step, nowi))
+                    cur = con.execute(
+                        "UPDATE task_progress SET done = CASE WHEN done=1 THEN 0 ELSE 1 END"
+                        " WHERE task_id=? AND step=?", (tid, step))
+                    done = con.execute(
+                        "SELECT COUNT(*) FROM task_progress WHERE task_id=? AND done=1", (tid,)).fetchone()[0]
+                    total = con.execute(
+                        "SELECT COUNT(*) FROM task_progress WHERE task_id=?", (tid,)).fetchone()[0]
+                    pct = round(done/total*100) if total else 0
+                    # sinkronkan task_meta.done_steps + progress_pct
+                    con.execute(
+                        "INSERT INTO task_meta (task_id, done_steps, progress_pct, updated_at) VALUES (?,?,?,?)"
+                        " ON CONFLICT(task_id) DO UPDATE SET done_steps=excluded.done_steps,"
+                        " progress_pct=excluded.progress_pct, updated_at=excluded.updated_at",
+                        (tid, done, pct, nowi))
+                    con.commit()
+                    self._json({"ok": True, "pct": pct, "done": done, "total": total})
+                elif self.path == "/api/novel-comment":
+                    # tambah komentar novel: {novel_id, kategori, body, author}
+                    import time as _t
+                    nowi = int(_t.time())
+                    nid = (req.get("novel_id") or "").strip()
+                    kat = (req.get("kategori") or "lain").strip()
+                    body = (req.get("body") or "").strip()
+                    author = (req.get("author") or "user").strip()
+                    if not nid or not body:
+                        raise ValueError("novel_id + body wajib")
+                    cur = con.execute(
+                        "INSERT INTO novel_comment (novel_id, kategori, body, author, dibuat) VALUES (?,?,?,?,?)",
+                        (nid, kat, body, author, nowi))
+                    con.commit()
+                    self._json({"ok": True, "id": cur.lastrowid, "kategori": kat})
+                elif self.path == "/api/provider-key":
+                    # set key untuk provider: {provider, key}
+                    provider = (req.get("provider") or "").strip()
+                    key = (req.get("key") or "").strip()
+                    if not provider or not key:
+                        raise ValueError("provider + key wajib")
+                    result = set_provider_key(provider, key)
+                    if "error" in result:
+                        self._json({"ok": False, "error": result["error"]}, 400)
+                    else:
+                        self._json({"ok": True, "provider": provider})
+                elif self.path == "/api/provider-add-account":
+                    # tambah akun baru (multi-akun) untuk provider: {provider, name, key}
+                    provider = (req.get("provider") or "").strip()
+                    if not provider:
+                        raise ValueError("provider wajib")
+                    result = add_provider_account(provider,
+                                                  (req.get("name") or "").strip(),
+                                                  (req.get("key") or "").strip())
+                    if "error" in result:
+                        self._json({"ok": False, "error": result["error"]}, 400)
+                    else:
+                        self._json({"ok": True, "provider": provider, "account": result.get("account")})
+                else:
+                    con.close()
+                    return self.send_error(404)
+                con.close()
+            except Exception as e:
+                self._json({"ok": False, "error": str(e)}, 400)
+
+        def log_message(self, *a):
+            pass
+
+    with socketserver.TCPServer(("0.0.0.0", port), H) as s:
+        print(f"http://0.0.0.0:{port}  (Ctrl+C stop)")
+        s.serve_forever()
+
+
+if __name__ == "__main__":
+    tugas = baca()
+    OUT.write_text(render(tugas), encoding="utf-8")
+    print(f"OK {OUT} ({len(tugas)} kartu)")
+    if "--serve" in sys.argv:
+        serve()
