@@ -1,0 +1,91 @@
+model:
+  provider: custom
+  base_url: http://localhost:20128/v1
+  default: upstage/solar-mini4:free
+  api_key: sk-3e8...70b7
+agent:
+  max_turns: 150
+browser:
+  cloud_provider: local
+  use_gateway: false
+display:
+  tool_progress: all
+tts:
+  use_gateway: false
+onboarding:
+  seen:
+    busy_input_prompt: true
+_config_version: 33
+session_reset:
+  mode: none
+custom_providers:
+- name: Local (127.0.0.1:20128)
+  base_url: http://127.0.0.1:20128/v1
+  api_key: sk-3e8b9432813a3ed5-6dpnp2-87d257cf
+  model: oc/nemotron-3.5-super-vl-free
+  models:
+  - cbai/glm-5.2
+  - cbai/glm-5.1
+  - cbai/minimax-m3
+  - cbai/kimi-k2.7
+  - cbai/kimi-k2.6
+  - cbai/kimi-k2.5
+  - cbai/deepseek-v4.1-flash
+  - mmf/mimo-auto
+  - oc/big-pickle
+  - oc/mimo-v2.6-flash-free
+  - oc/deepseek-v4.1-flash-free
+  - oc/iceman-free
+  - oc/beam-free
+  - oc/flint-40b-free
+  - oc/nemotron-3.5-super-vl-free
+  - oc/jev-1.13-free
+  - oc/nemotron-3.5-lightning-free
+  - oc/hy4-flash-free
+  - oc/tidepool-alpha-free
+platform_toolsets:
+  cli:
+  - browser
+  - clarify
+  - code_execution
+  - computer_use
+  - context_engine
+  - cronjob
+  - delegation
+  - file
+  - homeassistant
+  - image_gen
+  - memory
+  - session_search
+  - skills
+  - spotify
+  - terminal
+  - todo
+  - tts
+  - video
+  - video_gen
+  - vision
+  - web
+  - x_search
+  telegram:
+  - browser
+  - clarify
+  - code_execution
+  - computer_use
+  - cronjob
+  - delegation
+  - file
+  - image_gen
+  - memory
+  - session_search
+  - skills
+  - terminal
+  - todo
+  - tts
+  - vision
+  - web
+known_plugin_toolsets:
+  cli:
+  - spotify
+  telegram:
+  - spotify
