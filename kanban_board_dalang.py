@@ -178,6 +178,19 @@ def baca_ide():
     d = Path("/root/novel/fanmtl/DISKUSI-3NOVEL.md")
     if d.exists():
         diskusi = d.read_text(encoding="utf-8", errors="ignore")
+    refs = []
+    lp = base / "fanmtl_links.md"
+    if lp.exists():
+        import re as _re
+        for ln in lp.read_text(encoding="utf-8", errors="ignore").splitlines():
+            ln = ln.strip()
+            m = _re.match(r"^(\d+)\.\s+(.*)$", ln)
+            if m:
+                refs.append({"no": int(m.group(1)), "judul": m.group(2)})
+            elif ln.startswith("- ") and "fanmtl.com/novel/" in ln:
+                url = ln[2:].strip()
+                if refs:
+                    refs[-1].setdefault("urls", []).append(url)
     con = sqlite3.connect(str(DB))
     con.row_factory = sqlite3.Row
     con.execute("CREATE TABLE IF NOT EXISTS ide_comment ("
@@ -187,7 +200,8 @@ def baca_ide():
         "SELECT * FROM ide_comment ORDER BY dibuat")]
     con.close()
     return {"ide_no": rp.get("last_ide", 0), "ide": ide, "diskusi": diskusi,
-            "processed": rp.get("processed", []), "comments": cm, "sent": rp.get("sent")}
+            "processed": rp.get("processed", []), "comments": cm, "sent": rp.get("sent"),
+            "refs": refs}
 
 
 def lanjutkan_ide(ide_no):
@@ -576,7 +590,7 @@ header {{ padding:14px 18px; border-bottom:1px solid var(--border);
 h1 {{ font-size:15px; margin:0; font-weight:800; letter-spacing:.01em; }}
 h1 span {{ color:var(--brand); }}
 #status {{ font-size:12px; color:var(--text-muted); font-weight:500; }}
-.tabs {{ display:flex; gap:4px; padding:3px; background:var(--surface-2); border-radius:10px; }}
+.tabs {{ display:flex; gap:4px; padding:3px; background:var(--surface-2); border-radius:10px; flex-wrap:wrap; }}
 .tab {{ border:none; background:transparent; color:var(--text-muted); font-size:11.5px; font-weight:600;
   padding:5px 11px; border-radius:8px; cursor:pointer; white-space:nowrap; }}
 .tab:hover {{ color:var(--text); }}
@@ -671,10 +685,10 @@ h1 span {{ color:var(--brand); }}
 #view-novel {{ padding:14px 18px; }}
 /* === view ide (hasil mentah + komentar + lanjutkan) === */
 #view-ide {{ padding:14px 18px; }}
-#view-ide .ide-grid {{ display:grid; grid-template-columns: 1fr 320px; gap:14px; }}
-#view-ide .ide-card {{ background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:14px; max-height:70vh; overflow:auto; }}
-#view-ide .ide-card h3 {{ font-size:13px; color:var(--brand); margin:0 0 8px; }}
-#view-ide .ide-card .md {{ font-size:12px; line-height:1.6; white-space:pre-wrap; color:var(--text); }}
+#view-ide .ide-grid {{ display:grid; grid-template-columns: 1fr; gap:14px; }}
+#view-ide .ide-card {{ background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:16px; max-height:80vh; overflow:auto; }}
+#view-ide .ide-card h3 {{ font-size:14px; color:var(--brand); margin:0 0 8px; }}
+#view-ide .ide-card .md {{ font-size:13px; line-height:1.75; white-space:pre-wrap; color:var(--text); }}
 #view-ide .ide-side {{ display:flex; flex-direction:column; gap:12px; }}
 #view-ide .ide-komentar {{ background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:12px; }}
 #view-ide .ide-komentar h4 {{ font-size:12px; color:var(--text-muted); margin:0 0 8px; }}
@@ -684,7 +698,12 @@ h1 span {{ color:var(--brand); }}
 #view-ide .ide-lanjut {{ background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:12px; }}
 #view-ide .ide-lanjut .btn-lanjut {{ width:100%; background:var(--brand); color:#fff; border:none; border-radius:8px; padding:9px; font-size:12.5px; font-weight:700; cursor:pointer; }}
 #view-ide .ide-lanjut .btn-lanjut:disabled {{ background:var(--surface-2); color:var(--text-muted); cursor:not-allowed; }}
-#view-ide .ide-lanjut .senti {{ font-size:11px; color:var(--ok, #3a8;); margin-top:6px; }}
+#view-ide .ide-lanjut .senti {{ font-size:11px; color:var(--ok, #3a8); margin-top:6px; }}
+#view-ide .ide-refs {{ background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:12px; }}
+#view-ide .ide-refs h4 {{ font-size:12px; color:var(--text-muted); margin:0 0 8px; }}
+#view-ide .ide-refs .ref-item {{ font-size:11.5px; border-left:2px solid var(--blue, #58a6ff); padding:6px 8px; margin-bottom:6px; background:var(--surface-2); border-radius:0 6px 6px 0; word-break:break-all; }}
+#view-ide .ide-refs .ref-item a {{ color:var(--blue, #58a6ff); text-decoration:none; }}
+#view-ide .ide-refs .ref-item a:hover {{ text-decoration:underline; }}
 #view-ide .badge-ok {{ background:rgba(58,136,136,.2); color:#3a8; padding:2px 8px; border-radius:10px; font-size:10.5px; font-weight:700; }}
 .novel-grid {{ display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:12px; margin-bottom:14px; }}
 .novel-card {{ background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:12px;
@@ -796,6 +815,21 @@ button:hover {{ background:var(--brand-100); border-color:var(--brand-200); colo
 .tambah:hover {{ color:var(--brand); border-color:var(--brand-3); box-shadow:none; }}
 ::-webkit-scrollbar {{ width:7px; height:7px; }}
 ::-webkit-scrollbar-thumb {{ background:color-mix(in oklab,var(--brand) 35%,transparent); border-radius:4px; }}
+/* === mobile / HP: header & tabel & kartu menyesuaikan layar === */
+@media (max-width:640px) {{
+  header {{ padding:10px 12px; gap:8px; }}
+  h1 {{ font-size:13px; }}
+  #status {{ font-size:11px; }}
+  .tabs {{ width:100%; overflow-x:auto; flex-wrap:nowrap; -webkit-overflow-scrolling:touch; }}
+  .tab {{ font-size:11px; padding:5px 9px; flex:0 0 auto; }}
+  .monitor-container, #view-monitor, #view-ide, #view-novel {{ padding:10px 12px; }}
+  .provider-grid {{ grid-template-columns:1fr; }}
+  .novel-grid {{ grid-template-columns:1fr; }}
+  #papan {{ padding:10px; gap:10px; }}
+  .kolom {{ min-width:78vw; }}
+  table {{ font-size:11px; }}
+  .pm-model-table td, .pm-model-table th {{ padding:5px 6px; }}
+}}
 </style>
 <link rel="stylesheet" href="/mods/provmgmt.css">
 </head>
@@ -1110,7 +1144,7 @@ async function muatNovel() {{
 }}
 
 // === tab Ide Novel: hasil mentah + komentar + tombol lanjutkan ===
-let IDE = {{ ide_no: 0, ide: '', diskusi: '', processed: [], comments: [], sent: null }};
+let IDE = {{ ide_no: 0, ide: '', diskusi: '', processed: [], comments: [], sent: null, refs: [] }};
 
 async function muatIde() {{
   const vi = document.getElementById('view-ide');
@@ -1131,16 +1165,25 @@ function renderIde() {{
     + (sent ? '<span class="badge-ok">sudah diteruskan → task ' + esc(sent.task_id) + '</span><br><br>' : '')
     + '<div class="md">' + esc(IDE.ide || '(next_ide.md belum ada)') + '</div>'
     + '</div><div class="ide-side">'
+    + '<div class="ide-refs"><h4>🔗 Link referensi (fanmtl.com)</h4>'
+    + ((IDE.refs && IDE.refs.length)
+        ? IDE.refs.map(r =>
+            '<div class="ref-item"><b>#' + esc(r.no) + '</b> ' + esc(r.judul)
+            + (r.urls ? '<br>' + r.urls.map(u =>
+                '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(u) + '</a>').join('<br>') : '')
+            + '</div>').join('')
+        : '<div style="font-size:11px;color:var(--text-muted)">(belum ada — isi /root/novel/state/fanmtl_links.md)</div>')
+    + '</div>'
     + '<div class="ide-komentar">'
-    + '<h4>Komentar (' + IDE.comments.length + ')</h4>'
+    + '<h4>Komentar</h4>'
+    + '<textarea id="ide-kom-body" placeholder="Tulis catatan / masukan utk Ide ini..."></textarea>'
+    + '<select id="ide-kom-kat" style="flex:0 0 90px"></select>'
+    + '<button id="ide-kom-kan" style="flex:1;background:var(--surface-2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px;font-size:12px;cursor:pointer">Kirim</button>'
+    + '<div style="font-size:11px;color:var(--text-muted);margin-top:4px">Setelah Kirim, tombol jadi nonaktif sampai muat ulang.</div>'
+    + '<div style="margin-top:10px;font-size:11.5px;color:var(--text-muted)">Daftar komentar (' + IDE.comments.length + ') — di bawah input:</div>'
     + '<div class="clist">' + IDE.comments.map(c =>
         '<div class="citem"><b>' + esc(c.author || 'user') + '</b> [' + esc(c.kategori || 'lain') + ']<br>'
         + esc(c.body) + '</div>').join('') + '</div>'
-    + '<textarea id="ide-kom-body" placeholder="Tulis catatan / masukan utk Ide ini..."></textarea>'
-    + '<div style="display:flex;gap:6px;margin-top:6px">'
-    + '<select id="ide-kom-kat" style="flex:0 0 90px"><option value="ide">ide</option><option value="kritik" selected>kritik</option><option value="saran">saran</option><option value="lain">lain</option></select>'
-    + '<button id="ide-kom-kan" style="flex:1;background:var(--surface-2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px;font-size:12px;cursor:pointer">Kirim</button>'
-    + '</div></div>'
     + '<div class="ide-lanjut">'
     + '<h4 style="font-size:12px;color:var(--text-muted);margin:0 0 8px">Lanjutkan proses</h4>'
     + (sent
@@ -1154,8 +1197,12 @@ function renderIde() {{
     const body = vi.querySelector('#ide-kom-body').value.trim();
     if (!body) return;
     const kat = vi.querySelector('#ide-kom-kat').value;
+    // optimis: disable tombol, input tetap tampil
+    kan.disabled = true;
+    kan.textContent = 'ngirim...';
     kirim('/api/ide-comment', {{ ide_no: IDE.ide_no, ide: IDE.ide_no, kategori: kat, body: body, author: 'user' }})
-      .then(() => muatIde());
+      .then(() => muatIde())
+      .catch(() => {{ kan.disabled = false; kan.textContent = 'Kirim'; }});
   }});
   const btn = vi.querySelector('#ide-lanjut-btn');
   if (btn) btn.addEventListener('click', async () => {{
