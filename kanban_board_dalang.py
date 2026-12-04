@@ -21,6 +21,7 @@ Pakai:
 import json
 import sqlite3
 import sys
+import uuid
 from pathlib import Path
 
 DB = Path.home() / ".hermes" / "kanban.db"
@@ -159,6 +160,65 @@ def baca_novel(db_path=DB):
             "n_komentar": len(cm.get(slug, [])),
         })
     return {"novels": novels, "comments": cm}
+
+
+def baca_ide():
+    """Data untuk tab 'Ide Novel': hasil mentah riset (next_ide + diskusi + status) + komentar."""
+    base = Path("/root/novel/state")
+    ide, rp, diskusi = "", {}, ""
+    p = base / "next_ide.md"
+    if p.exists():
+        ide = p.read_text(encoding="utf-8", errors="ignore")
+    q = base / "researcher_processed.json"
+    if q.exists():
+        try:
+            rp = json.loads(q.read_text(encoding="utf-8"))
+        except Exception:
+            rp = {}
+    d = Path("/root/novel/fanmtl/DISKUSI-3NOVEL.md")
+    if d.exists():
+        diskusi = d.read_text(encoding="utf-8", errors="ignore")
+    con = sqlite3.connect(str(DB))
+    con.row_factory = sqlite3.Row
+    con.execute("CREATE TABLE IF NOT EXISTS ide_comment ("
+                "id INTEGER PRIMARY KEY, ide_no INTEGER, kategori TEXT, body TEXT, "
+                "author TEXT, dibuat INTEGER)")
+    cm = [dict(r) for r in con.execute(
+        "SELECT * FROM ide_comment ORDER BY dibuat")]
+    con.close()
+    return {"ide_no": rp.get("last_ide", 0), "ide": ide, "diskusi": diskusi,
+            "processed": rp.get("processed", []), "comments": cm, "sent": rp.get("sent")}
+
+
+def lanjutkan_ide(ide_no):
+    """Tombol Lanjutkan: buat task draft-writer di board + tandai ide teruskan."""
+    import time as _t
+    base = Path("/root/novel/state")
+    ide = (base / "next_ide.md").read_text(encoding="utf-8") if (base / "next_ide.md").exists() else ""
+    if not ide.strip():
+        raise ValueError("next_ide.md kosong — gak ada ide buat diteruskan")
+    q = base / "researcher_processed.json"
+    rp = json.loads(q.read_text(encoding="utf-8")) if q.exists() else {}
+    nowi = int(_t.time())
+    con = sqlite3.connect(str(DB))
+    tid = "t_" + uuid.uuid4().hex[:8]
+    judul = f"Novel: kembangkan Ide #{ide_no} (draft-writer)"
+    body = ("[hasil:] naskah draft Ide #" + str(ide_no) + " sesuai rules Nusantara\n"
+            "[kriteria:] premis+4 scene+mekanik di bawah; rules /root/novel/konsep/RULES-ADAPTASI-NUSANTARA.md\n"
+            "[batas:] jangan campur 2 sistem kekuatan; nama finalisasi di konsep\n\n" + ide)
+    con.execute(
+        "INSERT INTO tasks (id,title,body,status,priority,created_at,created_by,workspace_kind)"
+        " VALUES (?,?,?,?,?,?,?,?)",
+        (tid, judul, body, "ready", 0, nowi, "board-dalang", "kanban"))
+    con.execute(
+        "INSERT INTO task_meta (task_id, stage, project, updated_at) VALUES (?,?,?,?)"
+        " ON CONFLICT(task_id) DO UPDATE SET stage=excluded.stage, updated_at=excluded.updated_at",
+        (tid, "Penerbitan", "novel", nowi))
+    rp["sent"] = {"ide_no": ide_no, "task_id": tid, "at": nowi}
+    q.write_text(json.dumps(rp, indent=2))
+    con.commit()
+    con.close()
+    return tid
 
 
 def baca_satu_part(slug, label):
@@ -525,6 +585,8 @@ h1 span {{ color:var(--brand); }}
   border-color:color-mix(in oklab,var(--blue) 25%,transparent); color:var(--blue); font-weight:600; }}
 .tab.baca-novel {{ color:var(--brand); font-weight:700; }}
 .tab.baca-novel.active {{ background:var(--brand); color:#fff; }}
+.tab.ide {{ color:#ff9f43; font-weight:700; }}
+.tab.ide.active {{ background:#ff9f43; color:#0f0f14; }}
 .tab.monitor {{ color:var(--blue); font-weight:700; }}
 .tab.monitor.active {{ background:var(--blue); color:#fff; }}
 /* === monitoring view === */
@@ -607,6 +669,23 @@ h1 span {{ color:var(--brand); }}
 .pm-footer {{ margin-top:14px; font-size:11px; color:var(--text-muted); text-align:center; }}
 /* === view novel (baca per part + komentar) === */
 #view-novel {{ padding:14px 18px; }}
+/* === view ide (hasil mentah + komentar + lanjutkan) === */
+#view-ide {{ padding:14px 18px; }}
+#view-ide .ide-grid {{ display:grid; grid-template-columns: 1fr 320px; gap:14px; }}
+#view-ide .ide-card {{ background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:14px; max-height:70vh; overflow:auto; }}
+#view-ide .ide-card h3 {{ font-size:13px; color:var(--brand); margin:0 0 8px; }}
+#view-ide .ide-card .md {{ font-size:12px; line-height:1.6; white-space:pre-wrap; color:var(--text); }}
+#view-ide .ide-side {{ display:flex; flex-direction:column; gap:12px; }}
+#view-ide .ide-komentar {{ background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:12px; }}
+#view-ide .ide-komentar h4 {{ font-size:12px; color:var(--text-muted); margin:0 0 8px; }}
+#view-ide .ide-komentar .clist {{ max-height:200px; overflow:auto; margin-bottom:8px; }}
+#view-ide .ide-komentar .citem {{ font-size:11.5px; border-left:2px solid var(--brand); padding:6px 8px; margin-bottom:6px; background:var(--surface-2); border-radius:0 6px 6px 0; }}
+#view-ide .ide-komentar textarea {{ width:100%; min-height:50px; font-size:12px; background:var(--surface-2); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:6px; box-sizing:border-box; }}
+#view-ide .ide-lanjut {{ background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:12px; }}
+#view-ide .ide-lanjut .btn-lanjut {{ width:100%; background:var(--brand); color:#fff; border:none; border-radius:8px; padding:9px; font-size:12.5px; font-weight:700; cursor:pointer; }}
+#view-ide .ide-lanjut .btn-lanjut:disabled {{ background:var(--surface-2); color:var(--text-muted); cursor:not-allowed; }}
+#view-ide .ide-lanjut .senti {{ font-size:11px; color:var(--ok, #3a8;); margin-top:6px; }}
+#view-ide .badge-ok {{ background:rgba(58,136,136,.2); color:#3a8; padding:2px 8px; border-radius:10px; font-size:10.5px; font-weight:700; }}
 .novel-grid {{ display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:12px; margin-bottom:14px; }}
 .novel-card {{ background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:12px;
   cursor:pointer; transition:border-color .12s,transform .12s; }}
@@ -731,6 +810,7 @@ button:hover {{ background:var(--brand-100); border-color:var(--brand-200); colo
     <button class="tab" data-proj="imagina">ImaginaDevApp</button>
     <button class="tab" data-proj="umum">Proses</button>
     <button class="tab baca-novel" data-proj="baca">📖 Baca Novel</button>
+    <button class="tab ide" data-proj="ide">💡 Ide Novel</button>
     <button class="tab monitor" data-proj="monitor">📊 Monitoring</button>
     <button class="tab provmgmt" data-proj="provmgmt">⚙️ Providers</button>
 
@@ -746,6 +826,7 @@ button:hover {{ background:var(--brand-100); border-color:var(--brand-200); colo
 <div id="papan">{kolom_html}</div>
 
 <div id="view-novel" style="display:none"></div>
+<div id="view-ide" style="display:none"></div>
 <div id="view-monitor" style="display:none"></div>
 <div id="view-provmgmt" style="display:none"></div>
 <script>
@@ -911,15 +992,13 @@ let partAktif = null;
 let NOV = {{novels: [], comments: {{}}}};
 
 // === persist state ke URL hash (refresh gak reset) ===
-// format: #baca/<novel> part=<label>   atau   #proj/<all|novel|imagina|umum>
+// format: #baca/<novel> part=<label>   atau   #proj/<all|novel|imagina|umum|ide|monitor|provmgmt>
 function simpanHash() {{
   let h = '';
   if (projAktif === 'baca') {{
     h = '#baca';
     if (novelAktif) h += '/' + encodeURIComponent(novelAktif);
     if (partAktif) h += '?part=' + encodeURIComponent(partAktif);
-  }} else if (projAktif === 'monitor' || projAktif === 'provmgmt') {{
-    h = '#proj/' + projAktif;
   }} else {{
     h = '#proj/' + projAktif;
   }}
@@ -957,19 +1036,31 @@ function bacaHash() {{
 function terapkanView() {{
   const papan = document.getElementById('papan');
   const vn = document.getElementById('view-novel');
+  const vi = document.getElementById('view-ide');
   const vm = document.getElementById('view-monitor');
   const vpm = document.getElementById('view-provmgmt');
   if (projAktif === 'baca') {{
     papan.style.display = 'none';
     vn.style.display = '';
+    vi.style.display = 'none';
     vm.style.display = 'none';
     vpm.style.display = 'none';
     stopMonitorRefresh();
     stopPMRefresh();
     muatNovel();
+  }} else if (projAktif === 'ide') {{
+    papan.style.display = 'none';
+    vn.style.display = 'none';
+    vi.style.display = '';
+    vm.style.display = 'none';
+    vpm.style.display = 'none';
+    stopMonitorRefresh();
+    stopPMRefresh();
+    muatIde();
   }} else if (projAktif === 'monitor') {{
     papan.style.display = 'none';
     vn.style.display = 'none';
+    vi.style.display = 'none';
     vm.style.display = '';
     vpm.style.display = 'none';
     stopPMRefresh();
@@ -977,6 +1068,7 @@ function terapkanView() {{
   }} else if (projAktif === 'provmgmt') {{
     papan.style.display = 'none';
     vn.style.display = 'none';
+    vi.style.display = 'none';
     vm.style.display = 'none';
     vpm.style.display = '';
     stopMonitorRefresh();
@@ -984,6 +1076,7 @@ function terapkanView() {{
   }} else {{
     papan.style.display = '';
     vn.style.display = 'none';
+    vi.style.display = 'none';
     vm.style.display = 'none';
     vpm.style.display = 'none';
     stopMonitorRefresh();
@@ -1014,6 +1107,69 @@ async function muatNovel() {{
   }} catch (e) {{
     document.getElementById('view-novel').innerHTML = '<div class="kosong">gagal muat novel: ' + esc(String(e)) + '</div>';
   }}
+}}
+
+// === tab Ide Novel: hasil mentah + komentar + tombol lanjutkan ===
+let IDE = {{ ide_no: 0, ide: '', diskusi: '', processed: [], comments: [], sent: null }};
+
+async function muatIde() {{
+  const vi = document.getElementById('view-ide');
+  try {{
+    const r = await fetch('/api/ide');
+    IDE = await r.json();
+    renderIde();
+  }} catch (e) {{
+    vi.innerHTML = '<div class="kosong">gagal muat ide: ' + esc(String(e)) + '</div>';
+  }}
+}}
+
+function renderIde() {{
+  const vi = document.getElementById('view-ide');
+  const sent = IDE.sent;
+  let h = '<div class="ide-grid"><div class="ide-card">'
+    + '<h3>💡 Ide #' + esc(IDE.ide_no || '-') + ' — hasil mentah (belum dikembangkan)</h3>'
+    + (sent ? '<span class="badge-ok">sudah diteruskan → task ' + esc(sent.task_id) + '</span><br><br>' : '')
+    + '<div class="md">' + esc(IDE.ide || '(next_ide.md belum ada)') + '</div>'
+    + '</div><div class="ide-side">'
+    + '<div class="ide-komentar">'
+    + '<h4>Komentar (' + IDE.comments.length + ')</h4>'
+    + '<div class="clist">' + IDE.comments.map(c =>
+        '<div class="citem"><b>' + esc(c.author || 'user') + '</b> [' + esc(c.kategori || 'lain') + ']<br>'
+        + esc(c.body) + '</div>').join('') + '</div>'
+    + '<textarea id="ide-kom-body" placeholder="Tulis catatan / masukan utk Ide ini..."></textarea>'
+    + '<div style="display:flex;gap:6px;margin-top:6px">'
+    + '<select id="ide-kom-kat" style="flex:0 0 90px"><option value="ide">ide</option><option value="kritik" selected>kritik</option><option value="saran">saran</option><option value="lain">lain</option></select>'
+    + '<button id="ide-kom-kan" style="flex:1;background:var(--surface-2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px;font-size:12px;cursor:pointer">Kirim</button>'
+    + '</div></div>'
+    + '<div class="ide-lanjut">'
+    + '<h4 style="font-size:12px;color:var(--text-muted);margin:0 0 8px">Lanjutkan proses</h4>'
+    + (sent
+      ? '<div class="senti">Ide #' + esc(IDE.ide_no) + ' sudah diteruskan ke draft-writer (task ' + esc(sent.task_id) + '). Cek tab Novel / board untuk progress.</div>'
+      : '<button class="btn-lanjut" id="ide-lanjut-btn">▶ Lanjutkan → draft-writer</button>'
+        + '<div style="font-size:11px;color:var(--text-muted);margin-top:6px">Membuat task "kembangkan Ide #N" di board (status ready, subdivisi Penerbitan). Ulangi kalau mau iterasi.</div>')
+    + '</div></div></div>';
+  vi.innerHTML = h;
+  const kan = vi.querySelector('#ide-kom-kan');
+  if (kan) kan.addEventListener('click', () => {{
+    const body = vi.querySelector('#ide-kom-body').value.trim();
+    if (!body) return;
+    const kat = vi.querySelector('#ide-kom-kat').value;
+    kirim('/api/ide-comment', {{ ide_no: IDE.ide_no, ide: IDE.ide_no, kategori: kat, body: body, author: 'user' }})
+      .then(() => muatIde());
+  }});
+  const btn = vi.querySelector('#ide-lanjut-btn');
+  if (btn) btn.addEventListener('click', async () => {{
+    if (!confirm('Teruskan Ide #' + IDE.ide_no + ' ke draft-writer?')) return;
+    btn.disabled = true; btn.textContent = 'mengirim...';
+    try {{
+      const r = await kirim('/api/ide-lanjutkan', {{ ide_no: IDE.ide_no }});
+      alert('Ide #' + IDE.ide_no + ' diteruskan → task ' + r.id);
+      muatIde();
+    }} catch (e) {{
+      alert('gagal teruskan: ' + e);
+      btn.disabled = false; btn.textContent = '▶ Lanjutkan → draft-writer';
+    }}
+  }});
 }}
 
 function renderNovel() {{
@@ -1261,6 +1417,8 @@ def serve(port=PORT):
                 self._json(baca_monitoring())
             elif path == "/api/provider-mgmt":
                 self._json(baca_provider_mgmt())
+            elif path == "/api/ide":
+                self._json(baca_ide())
             elif path.startswith("/api/novel-part"):
                 # /api/novel-part/<slug>/<label>
                 seg = [s for s in path.split("/") if s]
@@ -1387,6 +1545,32 @@ def serve(port=PORT):
                         (nid, kat, body, author, nowi))
                     con.commit()
                     self._json({"ok": True, "id": cur.lastrowid, "kategori": kat})
+                elif self.path == "/api/ide-comment":
+                    # komentar hasil ide: {ide_no, kategori, body, author}
+                    import time as _t
+                    nowi = int(_t.time())
+                    con.execute("CREATE TABLE IF NOT EXISTS ide_comment ("
+                                "id INTEGER PRIMARY KEY, ide_no INTEGER, kategori TEXT, body TEXT, "
+                                "author TEXT, dibuat INTEGER)")
+                    ino = int(req.get("ide_no") or 0)
+                    kat = (req.get("kategori") or "lain").strip()
+                    body = (req.get("body") or "").strip()
+                    author = (req.get("author") or "user").strip()
+                    if not body:
+                        raise ValueError("body wajib")
+                    cur = con.execute(
+                        "INSERT INTO ide_comment (ide_no, kategori, body, author, dibuat) VALUES (?,?,?,?,?)",
+                        (ino, kat, body, author, nowi))
+                    con.commit()
+                    self._json({"ok": True, "id": cur.lastrowid})
+                elif self.path == "/api/ide-lanjutkan":
+                    # teruskan ide ke draft-writer: {ide_no}
+                    try:
+                        tid = lanjutkan_ide(int(req.get("ide_no") or 0))
+                        self._json({"ok": True, "id": tid})
+                    except Exception as e:
+                        self._json({"ok": False, "err": str(e)})
+                    return
                 elif self.path == "/api/provider-key":
                     # set key untuk provider: {provider, key}
                     provider = (req.get("provider") or "").strip()
