@@ -19,6 +19,7 @@ Pakai:
   python3 kanban_board_dalang.py --serve    # tulis + serve di :8766
 """
 import json
+import re
 import sqlite3
 import sys
 import uuid
@@ -160,6 +161,47 @@ def baca_novel(db_path=DB):
             "n_komentar": len(cm.get(slug, [])),
         })
     return {"novels": novels, "comments": cm}
+
+
+CHAP_DIR = Path("/root/.hermes/profiles/xendeep/chapters")
+FINAL_DIR = Path("/root/.hermes/profiles/xendeep/final")
+
+
+def baca_draft():
+    """Data utk panel 'Draft Terbaru' (pipeline): list part draft + final."""
+    items = []
+    for d, tag in ((CHAP_DIR, "draft"), (FINAL_DIR, "final")):
+        if not d.exists():
+            continue
+        for f in sorted(d.glob("*.md")):
+            m = re.search(r"(\d+)", f.stem)
+            num = int(m.group(1)) if m else 0
+            kw = 0
+            try:
+                kw = len(f.read_text(encoding="utf-8", errors="ignore").split())
+            except Exception:
+                pass
+            items.append({
+                "id": f"{tag}_{f.stem}",
+                "label": f.stem,
+                "num": num,
+                "tag": tag,
+                "path": str(f),
+                "kw": kw,
+                "updated": int(f.stat().st_mtime),
+            })
+    items.sort(key=lambda x: (x["tag"], x["num"]))
+    return {"drafts": items}
+
+
+def baca_satu_draft(draft_id):
+    for it in baca_draft()["drafts"]:
+        if it["id"] == draft_id:
+            p = Path(it["path"])
+            if p.exists():
+                return {"id": it["id"], "label": it["label"], "tag": it["tag"],
+                        "kw": it["kw"], "isi": p.read_text(encoding="utf-8", errors="ignore")}
+    return {"error": "draft tak ada: " + draft_id}
 
 
 def baca_ide():
@@ -683,6 +725,19 @@ h1 span {{ color:var(--brand); }}
 .pm-footer {{ margin-top:14px; font-size:11px; color:var(--text-muted); text-align:center; }}
 /* === view novel (baca per part + komentar) === */
 #view-novel {{ padding:14px 18px; }}
+#view-draft {{ padding:14px 18px; }}
+#view-draft .draft-card {{ background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:14px 16px; margin-bottom:14px; }}
+#view-draft .draft-card h3 {{ font-size:13px; color:var(--brand); margin:0 0 10px; }}
+#view-draft .draft-pick {{ display:flex; gap:8px; align-items:center; margin-bottom:12px; flex-wrap:wrap; }}
+#view-draft .draft-pick select {{ flex:1; min-width:220px; background:var(--surface-2); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:7px 9px; font-size:12px; }}
+#view-draft .draft-reader {{ max-height:65vh; overflow:auto; }}
+#view-draft .draft-reader h2 {{ font-size:15px; margin:0 0 10px; color:var(--text); }}
+#view-draft .draft-reader pre {{ white-space:pre-wrap; word-wrap:break-word; font-family:inherit; font-size:13px; line-height:1.8; color:var(--text); margin:0; }}
+@media (max-width:640px) {{
+  #view-draft {{ padding:10px 12px; }}
+  #view-draft .draft-pick select {{ min-width:100%; }}
+  #view-draft .draft-reader {{ max-height:55vh; font-size:12px; }}
+}}
 /* === view ide (hasil mentah + komentar + lanjutkan) === */
 #view-ide {{ padding:14px 18px; }}
 #view-ide .ide-grid {{ display:grid; grid-template-columns: 1fr; gap:14px; }}
@@ -859,6 +914,7 @@ button:hover {{ background:var(--brand-100); border-color:var(--brand-200); colo
 </header>
 <div id="papan">{kolom_html}</div>
 
+<div id="view-draft" style="display:none"></div>
 <div id="view-novel" style="display:none"></div>
 <div id="view-ide" style="display:none"></div>
 <div id="view-monitor" style="display:none"></div>
@@ -1033,6 +1089,7 @@ function simpanHash() {{
     h = '#baca';
     if (novelAktif) h += '/' + encodeURIComponent(novelAktif);
     if (partAktif) h += '?part=' + encodeURIComponent(partAktif);
+    if (draftAktif) h += '&draft=' + encodeURIComponent(draftAktif);
   }} else {{
     h = '#proj/' + projAktif;
   }}
@@ -1051,6 +1108,8 @@ function bacaHash() {{
     if (query) {{
       const pm = query.match(/part=([^&]+)/);
       if (pm) partAktif = decodeURIComponent(pm[1]);
+      const dm = query.match(/draft=([^&]+)/);
+      if (dm) draftAktif = decodeURIComponent(dm[1]);
     }}
   }} else if (parts[0] === 'proj') {{
     projAktif = parts[1] || 'all';
@@ -1070,21 +1129,25 @@ function bacaHash() {{
 function terapkanView() {{
   const papan = document.getElementById('papan');
   const vn = document.getElementById('view-novel');
+  const vd = document.getElementById('view-draft');
   const vi = document.getElementById('view-ide');
   const vm = document.getElementById('view-monitor');
   const vpm = document.getElementById('view-provmgmt');
   if (projAktif === 'baca') {{
     papan.style.display = 'none';
     vn.style.display = '';
+    vd.style.display = '';
     vi.style.display = 'none';
     vm.style.display = 'none';
     vpm.style.display = 'none';
     stopMonitorRefresh();
     stopPMRefresh();
     muatNovel();
+    muatDraft();
   }} else if (projAktif === 'ide') {{
     papan.style.display = 'none';
     vn.style.display = 'none';
+    vd.style.display = 'none';
     vi.style.display = '';
     vm.style.display = 'none';
     vpm.style.display = 'none';
@@ -1094,6 +1157,7 @@ function terapkanView() {{
   }} else if (projAktif === 'monitor') {{
     papan.style.display = 'none';
     vn.style.display = 'none';
+    vd.style.display = 'none';
     vi.style.display = 'none';
     vm.style.display = '';
     vpm.style.display = 'none';
@@ -1102,6 +1166,7 @@ function terapkanView() {{
   }} else if (projAktif === 'provmgmt') {{
     papan.style.display = 'none';
     vn.style.display = 'none';
+    vd.style.display = 'none';
     vi.style.display = 'none';
     vm.style.display = 'none';
     vpm.style.display = '';
@@ -1110,6 +1175,7 @@ function terapkanView() {{
   }} else {{
     papan.style.display = '';
     vn.style.display = 'none';
+    vd.style.display = 'none';
     vi.style.display = 'none';
     vm.style.display = 'none';
     vpm.style.display = 'none';
@@ -1140,6 +1206,69 @@ async function muatNovel() {{
     renderNovel();
   }} catch (e) {{
     document.getElementById('view-novel').innerHTML = '<div class="kosong">gagal muat novel: ' + esc(String(e)) + '</div>';
+  }}
+}}
+
+// === panel Draft Pipeline di tab Baca: ikutan baca draft/final terkinin ===
+let DRAFTS = {{drafts: []}};
+let draftAktif = null;
+
+async function muatDraft() {{
+  try {{
+    const r = await fetch('/api/draft');
+    DRAFTS = await r.json();
+    renderDraftPanel();
+  }} catch (e) {{ /* quiet */ }}
+}}
+
+function renderDraftPanel() {{
+  const host = document.getElementById('view-draft');
+  if (!host) return;
+  if (!DRAFTS.drafts || !DRAFTS.drafts.length) {{
+    host.style.display = 'none';
+    return;
+  }}
+  host.style.display = '';
+  // default: draft terbaru (tag=draft, num terbesar)
+  if (!draftAktif) {{
+    const drafts = DRAFTS.drafts.filter(d => d.tag === 'draft');
+    draftAktif = (drafts[drafts.length - 1] || DRAFTS.drafts[0]).id;
+  }}
+  let h = '<div class="draft-card"><h3>📝 Draft Pipeline — baca terkinin</h3>'
+    + '<div class="draft-pick"><select id="draft-select">'
+    + DRAFTS.drafts.map(d =>
+        '<option value="' + esc(d.id) + '"' + (draftAktif === d.id ? ' selected' : '') + '>'
+        + esc(d.tag.toUpperCase()) + ' · ' + esc(d.label) + ' (' + d.kw.toLocaleString('id') + ' kata)</option>'
+      ).join('')
+    + '</select>'
+    + '<button id="draft-refresh" title="Muat ulang" style="border:1px solid var(--border);background:var(--surface-2);color:var(--text);border-radius:6px;padding:5px 10px;cursor:pointer">↻</button>'
+    + '</div>'
+    + '<div id="draft-reader" class="draft-reader"><em>(memuat...)</em></div>'
+    + '</div>';
+  host.innerHTML = h;
+  const sel = document.getElementById('draft-select');
+  sel.addEventListener('change', () => {{ draftAktif = sel.value; muatDraftSatu(); simpanHash(); }});
+  const rf = document.getElementById('draft-refresh');
+  rf.addEventListener('click', () => {{ draftAktif = null; muatDraft(); }});
+  muatDraftSatu();
+}}
+
+async function muatDraftSatu() {{
+  const r = document.getElementById('draft-reader');
+  if (!r || !draftAktif) return;
+  try {{
+    const resp = await fetch('/api/draft/' + encodeURIComponent(draftAktif));
+    const j = await resp.json();
+    if (j.isi) {{
+      const meta = DRAFTS.drafts.find(d => d.id === draftAktif);
+      r.innerHTML = '<h2>' + esc(meta ? meta.label : draftAktif)
+        + ' <span class="tag2">' + esc(j.tag) + '</span> <span class="tag2">' + j.kw.toLocaleString('id') + ' kata</span></h2>'
+        + '<pre>' + esc(j.isi) + '</pre>';
+    }} else {{
+      r.innerHTML = '<em>' + esc(j.error || 'kosong') + '</em>';
+    }}
+  }} catch (e) {{
+    r.innerHTML = '<em>gagal baca draft: ' + esc(String(e)) + '</em>';
   }}
 }}
 
@@ -1466,6 +1595,14 @@ def serve(port=PORT):
                 self._json(baca_provider_mgmt())
             elif path == "/api/ide":
                 self._json(baca_ide())
+            elif path == "/api/draft":
+                self._json(baca_draft())
+            elif path.startswith("/api/draft/"):
+                did = urllib.parse.unquote(path[len("/api/draft/"):])
+                if did and ".." not in did:
+                    self._json(baca_satu_draft(did))
+                else:
+                    self.send_error(400)
             elif path.startswith("/api/novel-part"):
                 # /api/novel-part/<slug>/<label>
                 seg = [s for s in path.split("/") if s]
