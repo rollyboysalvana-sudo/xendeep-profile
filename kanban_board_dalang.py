@@ -37,33 +37,7 @@ KOLOM = [
     ("done",          "Done",         ["done"]),
 ]
 
-# ===== PAPAN BARU: 12 KOLAM PENGEMBANGAN APLIKASI =====
-# Peta hermes status -> 12 kolom app-dev (stage workflow)
-KOLOM_APPDEV = [
-    ("triage",       "Triage & Ide",       ["triage", "todo"]),
-    ("backlog",      "Backlog",            []),
-    ("design",       "Design & Arsitektur", []),
-    ("api_dev",      "API Development",     []),
-    ("ui_dev",       "UI Development",      []),
-    ("integration",  "Integration",         []),
-    ("testing",      "Testing & QA",        []),
-    ("code_review",  "Code Review",         ["review"]),
-    ("deploy",       "Deploy & Release",    []),
-    ("monitoring",   "Monitoring & Ops",    []),
-    ("feedback",     "Feedback & Improve",  []),
-    ("done",         "Done",               ["done"]),
-]
-# hermes status -> kolom app-dev (fallback untuk status yang belum di-mapping di atas)
-APPDEV_STATUS_MAP = {
-    "triage": "triage", "todo": "triage", "backlog": "backlog",
-    "design": "design", "api": "api_dev", "ui": "ui_dev",
-    "integration": "integration", "test": "testing", "qa": "testing",
-    "review": "code_review", "deploy": "deploy", "ops": "monitoring",
-    "feedback": "feedback", "improve": "feedback",
-    "running": "api_dev", "scheduled": "api_dev",
-    "blocked": "backlog", "ready": "backlog", "done": "done",
-}
-APPDEV_VALID = [s for s, _, _ in KOLOM_APPDEV]
+
 VALID = [s for s, _, _ in KOLOM]
 WIP_LIMIT = 3  # maksimal kartu In Progress (pagar wajib)
 
@@ -97,7 +71,6 @@ def baca(db_path=DB):
     for r in rows:
         d = dict(r)
         d["kolom"] = _peta_status(d.get("status"))
-        d["kolom_appdev"] = _peta_appdev(d.get("status"), metas.get(d["id"], {}))
         d["meta"] = metas.get(d["id"], {})
         d["progress"] = prog.get(d["id"], [])
         out.append(d)
@@ -319,23 +292,6 @@ def baca_monitoring():
     }
 
 
-def baca_appdev_data():
-    """Data untuk tab App Dev: tasks + mapping 12 kolom + statistik per kolom."""
-    import time as _time
-    tugas = baca_appdev()
-    # Statistik per kolom
-    stat = {s: 0 for s, _, _ in KOLOM_APPDEV}
-    for t in tugas:
-        k = t.get("kolom_appdev", "triage")
-        stat[k] = stat.get(k, 0) + 1
-    return {
-        "tasks": tugas,
-        "kolom": [{"id": s, "label": lbl} for s, lbl, _ in KOLOM_APPDEV],
-        "stat": stat,
-        "timestamp": int(_time.time()),
-    }
-
-
 def baca_provider_mgmt():
     """Data untuk tab Provider Management: providers, keys, models, routing, health.
     Sumber data: DB OmniRoute + health endpoint (tanpa auth) + nirouter fallback.
@@ -522,26 +478,6 @@ def _peta_status(hermes_status):
     return "ready"
 
 
-def _peta_appdev(hermes_status, task_meta=None):
-    """Peta task ke kolom 12 app-dev. Prioritas: stage dari task_meta -> hermes status -> fallback."""
-    # 1. stage eksplisit dari task_meta (contoh: "design", "api", "ui", "deploy")
-    meta_stage = ""
-    if task_meta:
-        meta_stage = str(task_meta.get("stage") or "").lower()
-    if meta_stage and meta_stage in APPDEV_STATUS_MAP:
-        return APPDEV_STATUS_MAP[meta_stage]
-    # 2. hermes status native
-    if hermes_status in APPDEV_STATUS_MAP:
-        return APPDEV_STATUS_MAP[hermes_status]
-    # 3. fallback: semua yang belum jelas -> triage
-    return "triage"
-
-
-def baca_appdev(db_path=DB):
-    """Versi baca() dengan mapping 12 kolom app-dev. Baca() sudah include kolom_appdev."""
-    return baca(db_path)
-
-
 def render(tasks):
     data = json.dumps(tasks, ensure_ascii=False)
     # kolom html + anotasi WIP
@@ -552,14 +488,6 @@ def render(tasks):
             f'<section class="kolom" data-status="{s}">'
             f'<h2>{label}{wip}<span class="hitung" id="h-{s}">0</span></h2>'
             f'<div class="drop" id="kol-{s}"></div></section>'
-        )
-    # 12 kolom app-dev
-    kolom_appdev_html = ""
-    for s, label, _dst in KOLOM_APPDEV:
-        kolom_appdev_html += (
-            f'<section class="kolom" data-appdev="{s}">'
-            f'<h2>{label}<span class="hitung" id="h-{s}-app">0</span></h2>'
-            f'<div class="drop" id="kol-{s}-app"></div></section>'
         )
 
     return f"""<!doctype html>
@@ -625,8 +553,7 @@ h1 span {{ color:var(--brand); }}
 .monitor-footer {{ margin-top:14px; font-size:11px; color:var(--text-muted); text-align:center; }}
 .tab.provmgmt {{ color:#d8ff00; font-weight:700; }}
 .tab.provmgmt.active {{ background:#d8ff00; color:#0f0f14; }}
-.tab.appdev {{ color:#c586c0; font-weight:700; }}
-.tab.appdev.active {{ background:#c586c0; color:#0f0f14; }}
+
 /* === provider management view === */
 #view-provmgmt {{ padding:14px 18px; }}
 .pm-container {{ max-width:1200px; margin:0 auto; }}
@@ -806,7 +733,7 @@ button:hover {{ background:var(--brand-100); border-color:var(--brand-200); colo
     <button class="tab baca-novel" data-proj="baca">📖 Baca Novel</button>
     <button class="tab monitor" data-proj="monitor">📊 Monitoring</button>
     <button class="tab provmgmt" data-proj="provmgmt">⚙️ Providers</button>
-    <button class="tab appdev" data-proj="appdev">🚀 App Dev (12 Kolom)</button>
+
   </div>
   <div class="legend">
     <span><b>satu kartu, satu pemilik</b></span>
@@ -817,7 +744,7 @@ button:hover {{ background:var(--brand-100); border-color:var(--brand-200); colo
   <button onclick="muat()" style="margin-left:auto">Muat ulang</button>
 </header>
 <div id="papan">{kolom_html}</div>
-<div id="papan-appdev" style="display:none">{kolom_appdev_html}</div>
+
 <div id="view-novel" style="display:none"></div>
 <div id="view-monitor" style="display:none"></div>
 <div id="view-provmgmt" style="display:none"></div>
@@ -1029,13 +956,11 @@ function bacaHash() {{
 // (dipakai klik tab + bacaHash) — biar konsislen, gak ada reset ke kanban
 function terapkanView() {{
   const papan = document.getElementById('papan');
-  const pa = document.getElementById('papan-appdev');
   const vn = document.getElementById('view-novel');
   const vm = document.getElementById('view-monitor');
   const vpm = document.getElementById('view-provmgmt');
   if (projAktif === 'baca') {{
     papan.style.display = 'none';
-    pa.style.display = 'none';
     vn.style.display = '';
     vm.style.display = 'none';
     vpm.style.display = 'none';
@@ -1044,7 +969,6 @@ function terapkanView() {{
     muatNovel();
   }} else if (projAktif === 'monitor') {{
     papan.style.display = 'none';
-    pa.style.display = 'none';
     vn.style.display = 'none';
     vm.style.display = '';
     vpm.style.display = 'none';
@@ -1052,30 +976,18 @@ function terapkanView() {{
     startMonitorRefresh();
   }} else if (projAktif === 'provmgmt') {{
     papan.style.display = 'none';
-    pa.style.display = 'none';
     vn.style.display = 'none';
     vm.style.display = 'none';
     vpm.style.display = '';
     stopMonitorRefresh();
     startPMRefresh();
-  }} else if (projAktif === 'appdev') {{
-    papan.style.display = 'none';
-    pa.style.display = '';
-    vn.style.display = 'none';
-    vm.style.display = 'none';
-    vpm.style.display = 'none';
-    stopMonitorRefresh();
-    stopPMRefresh();
-    startAppdevRefresh();
   }} else {{
     papan.style.display = '';
-    pa.style.display = 'none';
     vn.style.display = 'none';
     vm.style.display = 'none';
     vpm.style.display = 'none';
     stopMonitorRefresh();
     stopPMRefresh();
-    stopAppdevRefresh();
     gambar();
   }}
 }}
@@ -1092,118 +1004,7 @@ document.querySelectorAll('#tabs .tab').forEach(b => {{
   }});
 }});
 
-// === App Dev: 12 kolom board ===
-const KOLOM_APP = {json.dumps([{"id":s,"label":lbl} for s,lbl,_ in KOLOM_APPDEV])};
-const APPDEV_MAP = {json.dumps(APPDEV_STATUS_MAP)};
-const VALID_APP = {json.dumps(APPDEV_VALID)};
 
-async function muatAppdev() {{
-  try {{
-    const r = await fetch('/api/appdev');
-    const j = await r.json();
-    // Simpan ke DATA (sudah ada kolom_appdev)
-    DATA.length = 0;
-    DATA.push(...j.tasks);
-    gambarAppdev();
-    document.getElementById('status').textContent = j.tasks.length + ' kartu (app-dev)';
-  }} catch (e) {{
-    document.getElementById('status').textContent = 'gagal muat app-dev: ' + esc(String(e));
-  }}
-}}
-
-function gambarAppdev() {{
-  KOLOM_APP.forEach(col => {{
-    const k = col.id;
-    const box = document.getElementById('kol-' + k + '-app');
-    if (!box) return;
-    box.innerHTML = '';
-    const isi = DATA.filter(t => t.kolom_appdev === k);
-    const h = document.getElementById('h-' + k + '-app');
-    if (h) h.textContent = isi.length;
-    if (!isi.length) {{ box.innerHTML = '<div class="kosong">kosong</div>'; return; }}
-    isi.forEach(t => {{
-      const el = document.createElement('div');
-      el.className = 'kartu';
-      el.draggable = true;
-      el.dataset.id = t.id;
-      el.dataset.appdev = k;
-      let hh = '<button class="hapus" title="hapus">&times;</button>';
-      hh += '<div class="judul">' + esc(t.title) + '</div><div class="meta">';
-      if (t.assignee) hh += '<span class="tag blue">pemilik ' + esc(t.assignee) + '</span>';
-      const m = t.meta || {{}};
-      if (m.stage) hh += '<span class="tag st">▸ ' + esc(m.stage) + '</span>';
-      if (m.project) hh += '<span class="tag proj">' + esc(m.project) + '</span>';
-      hh += '<span class="tag">' + esc(t.id) + '</span></div>';
-      // anatomi (hasil/kriteria/batas)
-      const an = anatomi(t);
-      if (an.length) hh += '<ul class="anatomi">' + an.map(x=>'<li>'+x+'</li>').join('') + '</ul>';
-      el.innerHTML = hh;
-      el.querySelector('.hapus').addEventListener('click', e => {{
-        e.stopPropagation();
-        if (!confirm('Hapus "' + t.title + '"?')) return;
-        DATA.splice(DATA.indexOf(t),1); gambarAppdev();
-        kirim('/api/hapus', {{id:t.id}});
-      }});
-      el.addEventListener('click', () => el.classList.toggle('open'));
-      el.addEventListener('dragstart', e => {{ nyeret=t; el.classList.add('nyeret');
-        e.dataTransfer.effectAllowed='move'; e.dataTransfer.setData('text/plain',t.id); }});
-      el.addEventListener('dragend', () => {{ el.classList.remove('nyeret'); nyeret=null;
-        document.querySelectorAll('.lewat').forEach(d=>d.classList.remove('lewat')); }});
-      box.appendChild(el);
-    }});
-  }});
-  // wire drop zones untuk 12 kolom
-  KOLOM_APP.forEach(col => {{
-    const box = document.getElementById('kol-' + col.id + '-app');
-    if (!box) return;
-    box.addEventListener('dragover', e => {{ e.preventDefault(); box.classList.add('lewat'); }});
-    box.addEventListener('dragleave', () => box.classList.remove('lewat'));
-    box.addEventListener('drop', e => {{
-      e.preventDefault(); box.classList.remove('lewat');
-      if (!nyeret) return;
-      const t = nyeret;
-      t.kolom_appdev = col.id;
-      // update hermes status sesuai peta balik
-      const hermes = reverseAppdevMap(col.id);
-      t.status = hermes;
-      gambarAppdev();
-      kirim('/api/pindah', {{id:t.id, status:hermes, appdev_stage:col.id}});
-    }});
-    // tombol tambah
-    const btn = document.createElement('button');
-    btn.className = 'tambah'; btn.textContent = '+ tambah ke ' + col.label;
-    btn.addEventListener('click', () => {{
-      const judul = prompt('Judul tugas:', '');
-      if (!judul || !judul.trim()) return;
-      const body = prompt('Anatomi kartu (opsional):', '\\n[hasil] <artefak: PR/berkas/laporan>\\n[kriteria] <gimana verifikasinya>\\n[batas] <berkas mana yang boleh disentuh>');
-      DATA.unshift({{id:'baru', title:judul.trim(), status:reverseAppdevMap(col.id), kolom_appdev:col.id, assignee:null, priority:0, body:body}});
-      gambarAppdev();
-      kirim('/api/tambah', {{title:judul.trim(), status:reverseAppdevMap(col.id), body:body || '', appdev_stage:col.id}})
-        .then(j => {{ if (j && j.ok) muatAppdev(); }});
-    }});
-    box.parentNode.appendChild(btn);
-  }});
-}}
-
-// Reverse map: kolom app-dev -> hermes status terdekat
-function reverseAppdevMap(colId) {{
-  const rev = {{
-    "triage":"triage","backlog":"backlog","design":"ready","api_dev":"running",
-    "ui_dev":"running","integration":"running","testing":"running","code_review":"review",
-    "deploy":"running","monitoring":"running","feedback":"ready","done":"done"
-  }};
-  return rev[colId] || 'ready';
-}}
-
-// Muat ulang otomatis saat di tab app-dev
-function startAppdevRefresh() {{
-  muatAppdev();
-  if (window._appdevInterval) clearInterval(window._appdevInterval);
-  window._appdevInterval = setInterval(muatAppdev, 15000);
-}}
-function stopAppdevRefresh() {{
-  if (window._appdevInterval) {{ clearInterval(window._appdevInterval); window._appdevInterval = null; }}
-}}
 
 async function muatNovel() {{
   try {{
@@ -1458,8 +1259,6 @@ def serve(port=PORT):
                 self._json(baca_novel())
             elif path == "/api/monitoring":
                 self._json(baca_monitoring())
-            elif path == "/api/appdev":
-                self._json(baca_appdev_data())
             elif path == "/api/provider-mgmt":
                 self._json(baca_provider_mgmt())
             elif path.startswith("/api/novel-part"):
@@ -1506,14 +1305,14 @@ def serve(port=PORT):
                     else:
                         cur = con.execute(
                             "UPDATE tasks SET status=? WHERE id=?", (status, tid))
-                        # Simpan appdev_stage jika dikirim
-                        appdev_stage = (req.get("appdev_stage") or "").strip()
-                        if appdev_stage:
+                        # Simpan departemen/subdivisi jika dikirim
+                        subdivisi = (req.get("subdivisi") or "").strip()
+                        if subdivisi:
                             import time as _t
                             con.execute(
                                 "INSERT INTO task_meta (task_id, stage, project, updated_at) VALUES (?,?,?,?)"
                                 " ON CONFLICT(task_id) DO UPDATE SET stage=excluded.stage, updated_at=excluded.updated_at",
-                                (tid, appdev_stage, "appdev", int(_t.time())))
+                                (tid, subdivisi, "subdivisi", int(_t.time())))
                         con.commit()
                         ok = cur.rowcount > 0
                         self._json({"ok": ok, **({} if ok else {"error": "id tak ada"})})
@@ -1535,13 +1334,13 @@ def serve(port=PORT):
                         "INSERT INTO tasks (id,title,body,status,priority,created_at,created_by,workspace_kind)"
                         " VALUES (?,?,?,?,?,?,?,?)",
                         (tid, judul, body, hermes, 0, int(time.time()), "board-dalang", "kanban"))
-                    # Simpan appdev_stage ke task_meta jika ada
-                    appdev_stage = (req.get("appdev_stage") or "").strip()
-                    if appdev_stage:
+                    # Simpan subdivisi ke task_meta jika ada
+                    subdivisi = (req.get("subdivisi") or "").strip()
+                    if subdivisi:
                         con.execute(
                             "INSERT INTO task_meta (task_id, stage, project, updated_at) VALUES (?,?,?,?)"
                             " ON CONFLICT(task_id) DO UPDATE SET stage=excluded.stage, updated_at=excluded.updated_at",
-                            (tid, appdev_stage, "appdev", int(time.time())))
+                            (tid, subdivisi, "subdivisi", int(time.time())))
                     con.commit()
                     self._json({"ok": True, "id": tid})
                 elif self.path == "/api/hapus":

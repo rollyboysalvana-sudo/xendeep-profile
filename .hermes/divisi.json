@@ -1,0 +1,44 @@
+{
+  "divisi": {
+    "divisi-penerbitan": {
+      "nama": "Penerbitan",
+      "kepala": "Xiaochen",
+      "staf": ["Yan", "Bao", "Tutu"],
+      "pola": "penguji-pencipta-penilai",
+      "mandat": "Membawa naskah dari draf sampai bisa dibaca orang lain, tanpa merusak isinya.",
+      "resep": "penerbitan",
+      "dibuat": "2026-11-26 04:17",
+      "direktori": "/root/divisi-penerbitan"
+    },
+    "divisi-devops": {
+      "nama": "DevOps & Infrastruktur",
+      "kepala": "Zork",
+      "staf": ["Bao"],
+      "pola": "pengawas-mesin",
+      "mandat": "Menjaga mesin tetap hidup: gateway, watcher, cron, config agar selalu sinkron dan tahan banting.",
+      "resep": "devops",
+      "dibuat": "2026-12-03",
+      "direktori": "/root/divisi-devops"
+    },
+    "divisi-riset": {
+      "nama": "Riset & Audit",
+      "kepala": "Yan",
+      "staf": [],
+      "pola": "pemeriksa-dalam",
+      "mandat": "Memverifikasi fakta, menelusuri sebab-akibat, memeriksa konsistensi struktur dan mekanisme.",
+      "resep": "riset-audit",
+      "dibuat": "2026-12-03",
+      "direktori": "/root/divisi-riset"
+    },
+    "divisi-konten": {
+      "nama": "Konten & Pasar",
+      "kepala": "Tutu",
+      "staf": [],
+      "pola": "pembangkit-taraf-atas",
+      "mandat": "Mengukur daya tarik pasar, merancang konten pemasaran, dan menjaga kualitas estetika cerita.",
+      "resep": "konten-pasar",
+      "dibuat": "2026-12-03",
+      "direktori": "/root/divisi-konten"
+    }
+  }
+}
