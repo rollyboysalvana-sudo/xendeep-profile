@@ -280,16 +280,24 @@ def lanjutkan_ide(ide_no):
 def baca_review():
     """Data utk panel 'Review': hasil analisis naskah per part (3 pilar + 3 saran)."""
     import time as _t
-    base = Path("/root/novel/reviews")
+    base = Path("/root/.hermes/profiles/xendeep/chapters")
+    base2 = Path("/root/novel/reviews")
     items = []
-    if base.exists():
-        for f in sorted(base.glob("part_*.json")):
+    seen = set()
+    for b in (base, base2):
+        if not b.exists():
+            continue
+        for f in sorted(b.glob("part_*.json")):
             try:
                 d = json.loads(f.read_text(encoding="utf-8", errors="ignore"))
             except Exception:
                 continue
+            key = f.stem
+            if key in seen:
+                continue
+            seen.add(key)
             items.append({
-                "id": f"part_{d.get('part', f.stem)}",
+                "id": f.stem,
                 "label": f.stem,
                 "novel": d.get("novel", ""),
                 "reviewer": d.get("reviewer", ""),
@@ -306,9 +314,8 @@ def baca_review():
 
 
 def baca_satu_review(rid):
-    base = Path("/root/novel/reviews")
-    if rid.startswith("part_"):
-        fp = base / (rid + ".json")
+    for b in (Path("/root/.hermes/profiles/xendeep/chapters"), Path("/root/novel/reviews")):
+        fp = b / (rid + ".json")
         if fp.exists():
             d = json.loads(fp.read_text(encoding="utf-8", errors="ignore"))
             return {"id": rid, **d}
