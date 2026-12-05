@@ -1,0 +1,60 @@
+{
+  "part": "part_0001",
+  "novel": "nusantara-cultivation",
+  "reviewer": "analisis-novel",
+  "ts": 1730785200,
+  "score": 7.5,
+  "summary": "Pilar diksi & atmosfer paling kuat: tone 'kampung pesisir yang gita, bukan salin China' udah kepasan, majas segar, karakter punya suara sendiri. Titik lemah: pacing di 3 transisi scene masih rushed, dan beberapa info-dump (aturan Gerhana Tiga Bulan + utang beras) disalurin lewat dialog monolog.",
+  "pillars": {
+    "prose_voice": {
+      "strong": [
+        "Opening 'pagi datang seperti orang yang tidak diundang' — majas yang gita, langsung nemokan, tidak puitis dipaksakan.",
+        "Tone konsisten: budidaya Nusantara (laut, muara, garam, beras bulan) bukan salin China. Sesuai RULES adaptasi.",
+        "Karakter punya warna: Ranti kekanak ('bau kucing yang penting'), Nenek berfiilosofi ('air seperti orang miskin'), Tuan pongah tapi hangat. Tidak semua berbunyi sama."
+      ],
+      "weak": [
+        "Beberapa kalimat deskripsi terlalu rapat (baris 5, 31) — info + nostalgia + ekonomi numpuk di satu paragraf. Bisa dipecah biar pembaca napas.",
+        "'setengah berbisik' (baris 119) agak klise untuk 'ngomong pelan'."
+      ]
+    },
+    "pacing": {
+      "strong": [
+        "Naik-turun bener: tenang pagi → rumor kampung → gerhana → kucing bicara → klimaks 'bagi dua'. Stakes naik pelan tapi pasti."
+      ],
+      "weak": [
+        "Transisi antar scene (--- baris 45, 75, 101) agak teleport. Scene 1 → 2 (rumor) langsung skip tanpa jembat.",
+        "Scene 2 (rumor kampung, baris 45-73) sedikit dragging: 4 sumber info (Pak Umar, Ilham, Mak Ijah, Pak Guru, Tuan Jaya) numpuk. Bisa digabung."
+      ]
+    },
+    "dialog": {
+      "strong": [
+        "Dialog Tuan vs Bahar punya subteks: 'ekonomi', 'pajak kebesaranku' = kritik sosial yang nyamar jadi komedi. Bagus.",
+        "Telling→showing udah bagus di baris 97 ('Ranti tertawa, tapi Bahar melihat Nenek tidak tertawa')."
+      ],
+      "weak": [
+        "Info-dump Gerhana Tiga Bulan + pintu Gunung Puspa (baris 47-53) disalurin lewat monolog Pak Umar — pembaca dijejalkan aturan tanpa stakes.",
+        "Tuan Jaya 'bawa padaku dulu' (baris 71) bagus, tapi konteks 'tersentuh cahaya' belum jelas buat pembaca di scene 2."
+      ]
+    }
+  },
+  "saran_revisi": [
+    {
+      "no": 1,
+      "issue": "Info-dump Gerhana Tiga Bulan + pintu di Gunung Puspa disalurin lewat monolog Pak Umar — pembaca dijejalkan aturan.",
+      "contoh": "Pak Umar menggulung tali, matanya ke langit. 'Tiga bulan,' katanya. 'Kakekku bilang langit pernah punya tiga bulan. Waktu sejajar, pintu di Puspa kebuka.' Ia menelan kata 'pintu' itu seperti menelan sesuatu yang tidak enak. Bahar bertanya apa yang keluar. Pak Umar mengunci rahangnya. 'Yang masuk.'",
+      "dampak": "imersi + pacing (rumor jadi ketegangan, bukan penjelasan)"
+    },
+    {
+      "no": 2,
+      "issue": "Transisi antar scene masih teleport (--- tanpa jembatan).",
+      "contoh": "Pakai jembatan pendek antar scene: akhir scene 1 ('Nek, kalau malam ini tiga bulan sejajar...'), awal scene 2 (rumor menyebar karena kalimat itu), akhir scene 2 ('Bahar tidak bisa tidur' jadi jembatan ke scene 3).",
+      "dampak": "pacing (alasan antar scene terasa, bukan lompat)"
+    },
+    {
+      "no": 3,
+      "issue": "Beberapa deskripsi terlalu rapat (baris 5, 31) — info + nostalgia + ekonomi numpuk.",
+      "contoh": "Pecah baris 5 jadi 2-3 kalimat: fisik (punggung bekerja) / kehilangan (ayah, perahu bocor, Nenek hati-hati sebut nama) / utang (beras, Tuan Jaya). Masing-masing sendiri biar nangis.",
+      "dampak": "imersi + emosi (reader dapat ruang untuk tiap luka)"
+    }
+  ]
+}

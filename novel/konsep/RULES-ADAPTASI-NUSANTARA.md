@@ -4,14 +4,14 @@ User-set · 2026-12-04 · Berlaku untuk semua ide fanmtl yang masuk draft (kks31
 
 ## Prinsip
 1. **Kearifan lokal Nusantara** — selera beragam, bahasa yang saling melengkapi, dongeng lokal sarat pesan, tempat unik yang punya kisah.
-2. **Nuansa cultivation "Indonesia banget"** — bukan salin langsung dari China (sekte iblis, nadi suci, formasi langit 3 matahari, plane world, dll. = bahan mentah, harus di-ground ke konteks Nusantara).
+2. **Nuansa cultivation "Indonesia banget"** — bukan salin langsung dari China (padepokan iblis, nadi suci, formasi langit 3 matahari, plane world, dll. = bahan mentah, harus di-ground ke konteks Nusantara).
 
 ## Peta Adaptasi (fanmtl → Nusantara)
 
 | Elemen fanmtl | Asal | Adaptasi Nusantara (contoh) |
 |---|---|---|
-| Formasi langit 3 matahari | kks31849 ch3 | Gerhana tiga bulan di atas Danau Toba / Kerkut (solar eclipse + 2 satelit) — seleksi murid sekte |
-| Sekte iblis / demonic sect | kks31849 | Sekte penolak (anti-mainstream) — mis. "Sekte Naga Hitam" di bawah tanah, anti-sekte orthodox |
+| Formasi langit 3 matahari | kks31849 ch3 | Gerhana tiga bulan di atas Danau Toba / Kerkut (solar eclipse + 2 satelit) — seleksi murid padepokan |
+| Sekte iblis / demonic sect | kks31849 | Padepokan penolak (anti-mainstream) — mis. "Padepokan Naga Hitam" di bawah tanah, anti-padepokan orthodox |
 | Labu ajaib "Immortality" | kks31849 ch1 | **Waduk** (labu lokal) yang tumbuh di lereng Gunung Lawang, berisi "air hidup" — cheat item Nusantara |
 | Nadi suci 100× + transplantasi 1× | BF Master ch1–3 | **Raga / "urat tenaga"** — 1 orang cuma bisa dipindahtangankan 1×, kalau mati lenyap. Nilai: setara tanah sawah + rempah + keramik (ekonomi Nusantara) |
 | 4 state (Condensing Qi → Reaching Heaven) | BF Master ch10 | 4 tingkat lokal (nama TBD, struktur tiru BF): **Tingkat 1 → 2 → 3 → 4** — tiap tingkat punya syarat & "harga" lokal (sesuai logika Nusantara). Contoh nama kerjaan: Mendalami / Menghimpun / Menjelajah / Menyentuh Langit. Finalisasi nama di konsep, jangan di draft. |
@@ -29,8 +29,14 @@ User-set · 2026-12-04 · Berlaku untuk semua ide fanmtl yang masuk draft (kks31
 - **Kucing punya kepribadian** (tweak Tutu) — ngomong, punya rasa, bukan cuma botol nadi.
 - **Copy-talent = cheat terkuat** — kalau masuk, buat aturan jelas: radius 3 depa, butuh sentuh, gak bisa serap yang belum terawaken, bisa merge/overwrite.
 
+## Kunci Istilah (LOCK — semua part wajib pakai)
+- **Padepokan** = pengganti "sekte". Lembaga latihan/penolakan anti-mainstream.
+  - Entitas utama: **Padepokan Naga Hitam** (bawah tanah, anti-orthodox).
+  - Dilarang: kata "sekte" / "Sekte" di naskah. Konsisten di seluruh 500 part.
+- Murid padepokan = anak yang tersentuh cahaya (seleksi).
+
 ## Checklist Sebelum Draft
-- [ ] Semua nama (sekte, teknik, state, makhluk) sudah di-ground ke Nusantara?
+- [ ] Semua nama (padepokan, teknik, state, makhluk) sudah di-ground ke Nusantara?
 - [ ] Ekonomi sudah dipetakan ke konteks lokal (tanah, rempah, keramik, koin batavia)?
 - [ ] Dongeng lokal sarat pesan (bukan sekadar latar, tapi pesan moral yang nempel)?
 - [ ] Tempat unik (gunung, danau, pelabuhan, hutan) punya kisah, bukan cuma setting?

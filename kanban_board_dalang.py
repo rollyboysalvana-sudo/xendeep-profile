@@ -277,6 +277,44 @@ def lanjutkan_ide(ide_no):
     return tid
 
 
+def baca_review():
+    """Data utk panel 'Review': hasil analisis naskah per part (3 pilar + 3 saran)."""
+    import time as _t
+    base = Path("/root/novel/reviews")
+    items = []
+    if base.exists():
+        for f in sorted(base.glob("part_*.json")):
+            try:
+                d = json.loads(f.read_text(encoding="utf-8", errors="ignore"))
+            except Exception:
+                continue
+            items.append({
+                "id": f"part_{d.get('part', f.stem)}",
+                "label": f.stem,
+                "novel": d.get("novel", ""),
+                "reviewer": d.get("reviewer", ""),
+                "score": d.get("score"),
+                "summary": d.get("summary", ""),
+                "strong": d.get("strong", []) or [],
+                "issues": d.get("issues", []) or [],
+                "saran_revisi": d.get("saran_revisi", []) or [],
+                "pillars": d.get("pillars", {}),
+                "updated": int(f.stat().st_mtime),
+            })
+    items.sort(key=lambda x: x["id"], reverse=True)
+    return {"reviews": items, "ts": int(_t.time())}
+
+
+def baca_satu_review(rid):
+    base = Path("/root/novel/reviews")
+    if rid.startswith("part_"):
+        fp = base / (rid + ".json")
+        if fp.exists():
+            d = json.loads(fp.read_text(encoding="utf-8", errors="ignore"))
+            return {"id": rid, **d}
+    return {"error": "review tak ada: " + rid}
+
+
 def baca_satu_part(slug, label):
     """Baca 1 part/episode: isi teks + komentar novel tsb."""
     base = NOVEL_DIR
@@ -738,6 +776,34 @@ h1 span {{ color:var(--brand); }}
   #view-draft .draft-pick select {{ min-width:100%; }}
   #view-draft .draft-reader {{ max-height:55vh; font-size:12px; }}
 }}
+/* === view review (analisis naskah: 3 pilar + 3 saran) === */
+#view-review {{ padding:14px 18px; }}
+#view-review .rev-card {{ background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:14px 16px; margin-bottom:14px; }}
+#view-review .rev-card h3 {{ font-size:13px; color:var(--brand); margin:0 0 10px; }}
+#view-review .rev-pick {{ display:flex; gap:8px; align-items:center; margin-bottom:12px; flex-wrap:wrap; }}
+#view-review .rev-pick select {{ flex:1; min-width:220px; background:var(--surface-2); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:7px 9px; font-size:12px; }}
+#view-review .rev-body {{ max-height:70vh; overflow:auto; }}
+#view-review .rev-score {{ font-size:12px; color:var(--text-muted); margin-bottom:8px; }}
+#view-review .rev-score b {{ color:var(--brand); font-size:14px; }}
+#view-review .rev-sum {{ font-size:12.5px; line-height:1.7; color:var(--text); background:var(--surface-2); border-left:2px solid var(--brand); border-radius:0 8px 8px 0; padding:10px 12px; margin-bottom:12px; }}
+#view-review .rev-pillar {{ margin-bottom:12px; }}
+#view-review .rev-pillar h4 {{ font-size:12px; color:var(--text); margin:0 0 6px; font-weight:700; }}
+#view-review .rev-li {{ font-size:12px; line-height:1.6; color:var(--text); padding:5px 8px; margin-bottom:5px; background:var(--surface-2); border-radius:0 6px 6px 0; }}
+#view-review .rev-li.ok {{ border-left:2px solid var(--ok, #3a8); }}
+#view-review .rev-li.bad {{ border-left:2px solid var(--warn, #d80); }}
+#view-review .rev-li em {{ color:var(--text-muted); }}
+#view-review .rev-saran {{ margin-top:14px; padding-top:12px; border-top:1px dashed var(--border); }}
+#view-review .rev-saran h4 {{ font-size:12.5px; color:var(--brand); margin:0 0 10px; }}
+#view-review .saran-item {{ font-size:12px; line-height:1.65; background:var(--surface-2); border:1px solid var(--border); border-radius:8px; padding:10px 12px; margin-bottom:9px; }}
+#view-review .saran-item .s-no {{ color:var(--brand); font-weight:700; margin-right:6px; }}
+#view-review .saran-item .s-issue {{ font-weight:600; }}
+#view-review .saran-item .s-eks {{ display:block; margin-top:6px; font-size:11.5px; color:var(--text-muted); font-style:italic; border-left:2px solid var(--brand); padding-left:8px; }}
+#view-review .saran-item .s-dampak {{ display:inline-block; margin-top:6px; font-size:10.5px; color:var(--ok, #3a8); }}
+@media (max-width:640px) {{
+  #view-review {{ padding:10px 12px; }}
+  #view-review .rev-pick select {{ min-width:100%; }}
+  #view-review .rev-body {{ max-height:60vh; font-size:12px; }}
+}}
 /* === view ide (hasil mentah + komentar + lanjutkan) === */
 #view-ide {{ padding:14px 18px; }}
 #view-ide .ide-grid {{ display:grid; grid-template-columns: 1fr; gap:14px; }}
@@ -914,6 +980,7 @@ button:hover {{ background:var(--brand-100); border-color:var(--brand-200); colo
 </header>
 <div id="papan">{kolom_html}</div>
 
+<div id="view-review" style="display:none"></div>
 <div id="view-draft" style="display:none"></div>
 <div id="view-novel" style="display:none"></div>
 <div id="view-ide" style="display:none"></div>
@@ -1089,7 +1156,8 @@ function simpanHash() {{
     h = '#baca';
     if (novelAktif) h += '/' + encodeURIComponent(novelAktif);
     if (partAktif) h += '?part=' + encodeURIComponent(partAktif);
-    if (draftAktif) h += '&draft=' + encodeURIComponent(draftAktif);
+    if (draftAktif) h += (h.includes('?') ? '&' : '?') + 'draft=' + encodeURIComponent(draftAktif);
+    if (reviewAktif) h += (h.includes('?') ? '&' : '?') + 'review=' + encodeURIComponent(reviewAktif);
   }} else {{
     h = '#proj/' + projAktif;
   }}
@@ -1110,6 +1178,8 @@ function bacaHash() {{
       if (pm) partAktif = decodeURIComponent(pm[1]);
       const dm = query.match(/draft=([^&]+)/);
       if (dm) draftAktif = decodeURIComponent(dm[1]);
+      const rm = query.match(/review=([^&]+)/);
+      if (rm) reviewAktif = decodeURIComponent(rm[1]);
     }}
   }} else if (parts[0] === 'proj') {{
     projAktif = parts[1] || 'all';
@@ -1130,6 +1200,7 @@ function terapkanView() {{
   const papan = document.getElementById('papan');
   const vn = document.getElementById('view-novel');
   const vd = document.getElementById('view-draft');
+  const vr = document.getElementById('view-review');
   const vi = document.getElementById('view-ide');
   const vm = document.getElementById('view-monitor');
   const vpm = document.getElementById('view-provmgmt');
@@ -1137,6 +1208,7 @@ function terapkanView() {{
     papan.style.display = 'none';
     vn.style.display = '';
     vd.style.display = '';
+    vr.style.display = '';
     vi.style.display = 'none';
     vm.style.display = 'none';
     vpm.style.display = 'none';
@@ -1144,10 +1216,12 @@ function terapkanView() {{
     stopPMRefresh();
     muatNovel();
     muatDraft();
+    muatReview();
   }} else if (projAktif === 'ide') {{
     papan.style.display = 'none';
     vn.style.display = 'none';
     vd.style.display = 'none';
+    vr.style.display = 'none';
     vi.style.display = '';
     vm.style.display = 'none';
     vpm.style.display = 'none';
@@ -1158,6 +1232,7 @@ function terapkanView() {{
     papan.style.display = 'none';
     vn.style.display = 'none';
     vd.style.display = 'none';
+    vr.style.display = 'none';
     vi.style.display = 'none';
     vm.style.display = '';
     vpm.style.display = 'none';
@@ -1167,6 +1242,7 @@ function terapkanView() {{
     papan.style.display = 'none';
     vn.style.display = 'none';
     vd.style.display = 'none';
+    vr.style.display = 'none';
     vi.style.display = 'none';
     vm.style.display = 'none';
     vpm.style.display = '';
@@ -1176,6 +1252,7 @@ function terapkanView() {{
     papan.style.display = '';
     vn.style.display = 'none';
     vd.style.display = 'none';
+    vr.style.display = 'none';
     vi.style.display = 'none';
     vm.style.display = 'none';
     vpm.style.display = 'none';
@@ -1212,6 +1289,89 @@ async function muatNovel() {{
 // === panel Draft Pipeline di tab Baca: ikutan baca draft/final terkinin ===
 let DRAFTS = {{drafts: []}};
 let draftAktif = null;
+let REVIEWS = {{reviews: []}};
+let reviewAktif = null;
+
+// === panel Review: hasil analisis naskah per part (3 pilar + 3 saran) ===
+async function muatReview() {{
+  try {{
+    const r = await fetch('/api/review');
+    REVIEWS = await r.json();
+    renderReviewPanel();
+  }} catch (e) {{ /* quiet */ }}
+}}
+
+function renderReviewPanel() {{
+  const host = document.getElementById('view-review');
+  if (!host) return;
+  if (!REVIEWS.reviews || !REVIEWS.reviews.length) {{
+    host.style.display = 'none';
+    return;
+  }}
+  host.style.display = '';
+  if (!reviewAktif) {{
+    reviewAktif = REVIEWS.reviews[0].id;
+  }}
+  let h = '<div class="rev-card"><h3>🔍 Review — analisis naskah (3 pilar + 3 saran)</h3>'
+    + '<div class="rev-pick"><select id="review-select">'
+    + REVIEWS.reviews.map(r =>
+        '<option value="' + esc(r.id) + '"' + (reviewAktif === r.id ? ' selected' : '') + '>'
+        + esc(r.label) + (r.novel ? ' · ' + esc(r.novel) : '') + (r.score != null ? ' · ★' + r.score : '') + '</option>'
+      ).join('')
+    + '</select>'
+    + '<button id="review-refresh" title="Muat ulang" style="border:1px solid var(--border);background:var(--surface-2);color:var(--text);border-radius:6px;padding:5px 10px;cursor:pointer">↻</button>'
+    + '</div>'
+    + '<div id="review-body" class="rev-body"><em>(memuat...)</em></div>'
+    + '</div>';
+  host.innerHTML = h;
+  const sel = document.getElementById('review-select');
+  sel.addEventListener('change', () => {{ reviewAktif = sel.value; muatReviewSatu(); simpanHash(); }});
+  const rf = document.getElementById('review-refresh');
+  rf.addEventListener('click', () => {{ reviewAktif = null; muatReview(); }});
+  muatReviewSatu();
+}}
+
+async function muatReviewSatu() {{
+  const b = document.getElementById('review-body');
+  if (!b || !reviewAktif) return;
+  try {{
+    const resp = await fetch('/api/review/' + encodeURIComponent(reviewAktif));
+    const j = await resp.json();
+    if (!j) {{ b.innerHTML = '<em>' + esc(j.error || 'kosong') + '</em>'; return; }}
+    const p = j.pillars || {{}};
+    const pillarBlock = (key, judul, strong, weak) => {{
+      let s = '<div class="rev-pillar"><h4>' + esc(judul) + '</h4>';
+      if (strong && strong.length) {{
+        strong.forEach(x => {{ s += '<div class="rev-li ok">✓ ' + esc(x) + '</div>'; }});
+      }}
+      if (weak && weak.length) {{
+        weak.forEach(x => {{ s += '<div class="rev-li bad">✗ ' + esc(x) + '</div>'; }});
+      }}
+      s += '</div>';
+      return s;
+    }};
+    let out = '';
+    if (j.score != null) out += '<div class="rev-score">★ skor <b>' + esc(j.score) + '</b> / 10 · reviewer: ' + esc(j.reviewer || '-') + '</div>';
+    if (j.summary) out += '<div class="rev-sum">' + esc(j.summary) + '</div>';
+    out += pillarBlock('prose_voice', '1. Gaya Bahasa & Diksi', p.prose_voice && p.prose_voice.strong, p.prose_voice && p.prose_voice.weak);
+    out += pillarBlock('pacing', '2. Teknik Penulisan & Pacing', p.pacing && p.pacing.strong, p.pacing && p.pacing.weak);
+    out += pillarBlock('dialog', '3. Kualitas Dialog & Subteks', p.dialog && p.dialog.strong, p.dialog && p.dialog.weak);
+    if (j.saran_revisi && j.saran_revisi.length) {{
+      out += '<div class="rev-saran"><h4>💡 3 Saran Revisi Paling Dampak</h4>';
+      j.saran_revisi.forEach(s => {{
+        out += '<div class="saran-item"><span class="s-no">' + esc(s.no) + '.</span> '
+          + '<span class="s-issue">' + esc(s.issue) + '</span>'
+          + (s.contoh ? '<span class="s-eks">' + esc(s.contoh) + '</span>' : '')
+          + (s.dampak ? '<span class="s-dampak">Dampak: ' + esc(s.dampak) + '</span>' : '')
+          + '</div>';
+      }});
+      out += '</div>';
+    }}
+    b.innerHTML = out || '<em>nggak ada data</em>';
+  }} catch (e) {{
+    b.innerHTML = '<em>gagal baca review: ' + esc(String(e)) + '</em>';
+  }}
+}}
 
 async function muatDraft() {{
   try {{
@@ -1601,6 +1761,14 @@ def serve(port=PORT):
                 did = urllib.parse.unquote(path[len("/api/draft/"):])
                 if did and ".." not in did:
                     self._json(baca_satu_draft(did))
+                else:
+                    self.send_error(400)
+            elif path == "/api/review":
+                self._json(baca_review())
+            elif path.startswith("/api/review/"):
+                rid = urllib.parse.unquote(path[len("/api/review/"):])
+                if rid and ".." not in rid:
+                    self._json(baca_satu_review(rid))
                 else:
                     self.send_error(400)
             elif path.startswith("/api/novel-part"):
