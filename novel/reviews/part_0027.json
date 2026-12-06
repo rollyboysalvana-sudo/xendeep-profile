@@ -1,0 +1,45 @@
+{
+  "part": "part_0027",
+  "novel": "nusantara-cultivation",
+  "reviewer": "analisis-novel",
+  "ts": 1796537859,
+  "score": 8.8,
+  "summary": "Dek 2030 kata. Pilar diksi & tone kepasan; titik lemah: 2 kata telling ('merasa/berkata/menunjukkan') — ganti jadi aksi + indra (showing).; 7 penanda info-dump ('kata orang/katanya/dulu') — salurin lewat subteks, bukan penjelasan..",
+  "pillars": {
+    "prose_voice": {
+      "strong": [
+        "Tone 'kampung pesisir, gita, bukan salin China' kepasan di part ini (kecocokan RULES Nusantara)."
+      ],
+      "weak": [
+        "2 kata telling ('merasa/berkata/menunjukkan') — ganti jadi aksi + indra (showing)."
+      ]
+    },
+    "pacing": {
+      "strong": [],
+      "weak": []
+    },
+    "dialog": {
+      "strong": [
+        "44 baris dialog — karakter punya suara."
+      ],
+      "weak": [
+        "7 penanda info-dump ('kata orang/katanya/dulu') — salurin lewat subteks, bukan penjelasan."
+      ]
+    }
+  },
+  "saran_revisi": [
+    {
+      "no": 1,
+      "issue": "Telling kata 'menunjukkan' — ganti jadi indra/aksi.",
+      "contoh": "Ganti 'merasa takut' -> 'ulu-ulu naik ke tenggorokan, kaki berat sebelum sempat bergerak.'",
+      "dampak": "imersi"
+    },
+    {
+      "no": 2,
+      "issue": "Info-dump aturan dunia disalurin lewat penjelasan — ubah jadi ketegangan.",
+      "contoh": "Alih-alih 'kata orang, gerhana itu ...', buat karakter ngomong + reaksi, aturan keluar dari konteks.",
+      "dampak": "pacing + imersi"
+    }
+  ],
+  "draft_checksum": "77c5161970920540"
+}
