@@ -1,0 +1,39 @@
+{
+  "part": "part_0028",
+  "novel": "nusantara-cultivation",
+  "reviewer": "analisis-novel",
+  "ts": 1796560147,
+  "score": 8.8,
+  "summary": "Dek 2398 kata. Pilar diksi & tone kepasan; titik lemah: 8 penanda info-dump ('kata orang/katanya/dulu') — salurin lewat subteks, bukan penjelasan..",
+  "pillars": {
+    "prose_voice": {
+      "strong": [
+        "Tone 'kampung pesisir, gita, bukan salin China' kepasan di part ini (kecocokan RULES Nusantara)."
+      ],
+      "weak": [
+        "8 penanda info-dump ('kata orang/katanya/dulu') — salurin lewat subteks, bukan penjelasan."
+      ]
+    },
+    "pacing": {
+      "strong": [],
+      "weak": []
+    },
+    "dialog": {
+      "strong": [
+        "38 baris dialog — karakter punya suara."
+      ],
+      "weak": [
+        "8 penanda info-dump ('kata orang/katanya/dulu') — salurin lewat subteks, bukan penjelasan."
+      ]
+    }
+  },
+  "saran_revisi": [
+    {
+      "no": 1,
+      "issue": "Info-dump aturan dunia disalurin lewat penjelasan — ubah jadi ketegangan.",
+      "contoh": "Alih-alih 'kata orang, gerhana itu ...', buat karakter ngomong + reaksi, aturan keluar dari konteks.",
+      "dampak": "pacing + imersi"
+    }
+  ],
+  "draft_checksum": "c2a4d0e409ff8e9e"
+}
