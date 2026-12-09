@@ -246,6 +246,16 @@ def baca_ide():
             "refs": refs}
 
 
+def _ws_kind(ws_path=None):
+    """Validasi workspace_kind (Hermes cuma kenal scratch|dir|worktree).
+    'kanban' BUKAN kind valid → bikin spawn gagal (unknown workspace_kind).
+    Ada path mutlak → 'dir'; selain itu → 'scratch' (default aman)."""
+    p = (str(ws_path or "").strip() or None)
+    if p and p.startswith("/"):
+        return "dir"
+    return "scratch"
+
+
 def lanjutkan_ide(ide_no):
     """Tombol Lanjutkan: buat task draft-writer di board + tandai ide teruskan."""
     import time as _t
@@ -265,7 +275,7 @@ def lanjutkan_ide(ide_no):
     con.execute(
         "INSERT INTO tasks (id,title,body,status,priority,created_at,created_by,workspace_kind)"
         " VALUES (?,?,?,?,?,?,?,?)",
-        (tid, judul, body, "ready", 0, nowi, "board-dalang", "kanban"))
+        (tid, judul, body, "ready", 0, nowi, "board-dalang", _ws_kind(None)))
     con.execute(
         "INSERT INTO task_meta (task_id, stage, project, updated_at) VALUES (?,?,?,?)"
         " ON CONFLICT(task_id) DO UPDATE SET stage=excluded.stage, updated_at=excluded.updated_at",
@@ -589,6 +599,271 @@ def baca_provider_mgmt():
     out["routing"] = {c["name"]: c.get("models", []) for c in out.get("combos", [])}
     out["db_source"] = "omniroute" if db_ok else ("nirouter" if out.get("providers") else "none")
     return out
+
+
+def baca_control():
+    """Data untuk tab 'Control' (⚡ Control Center): ringkasan status, tugas aktif,
+    jadwal deadline, riwayat event+run, dan status per asisten (team).
+
+    Semua angka live dari kanban.db — tidak ada hardcode. Read-only untuk query;
+    mutasi (bikin task / ubah status / triage) lewat POST /api/control (quick-action).
+    """
+    import time as _time
+    now = int(_time.time())
+    out = {"now": now, "counts": {}, "total": 0, "active": [], "deadlines": [],
+           "events": [], "runs": [], "team": [], "assignees": []}
+    if not DB.exists():
+        return out
+    con = sqlite3.connect(str(DB))
+    con.row_factory = sqlite3.Row
+
+    # ── 0) Tabel DTB (minim risiko: tabel terpisah, bukan ALTER task_meta) ──
+    con.execute(
+        "CREATE TABLE IF NOT EXISTS dtriage ("
+        " task_id TEXT PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE,"
+        " impact INTEGER, urgency INTEGER, risk INTEGER, effort INTEGER,"
+        " next_action TEXT, decision_lane TEXT, override_reason TEXT,"
+        " updated_at INTEGER)")
+    con.commit()
+
+    # ── 1) Ringkasan per status (glance utama) ──
+    counts = {}
+    for r in con.execute("SELECT status, COUNT(*) n FROM tasks GROUP BY status"):
+        counts[r["status"]] = r["n"]
+    out["counts"] = counts
+    out["total"] = con.execute("SELECT COUNT(*) FROM tasks").fetchone()[0]
+
+    # ── 2) Tugas aktif: status bukan done/cancelled ──
+    meta = {}
+    for m in con.execute("SELECT task_id, due_at, stage, progress_pct, total_steps, done_steps FROM task_meta"):
+        meta[m["task_id"]] = dict(m)
+    active = []
+    for r in con.execute(
+        "SELECT id, title, assignee, status, priority, created_at, last_heartbeat_at, "
+        "current_run_id, session_id FROM tasks "
+        "WHERE status NOT IN ('done','cancelled') ORDER BY status, priority DESC, created_at DESC"):
+        m = meta.get(r["id"], {})
+        active.append({
+            "id": r["id"], "title": r["title"], "assignee": r["assignee"],
+            "status": r["status"], "priority": r["priority"],
+            "created_at": r["created_at"], "last_heartbeat_at": r["last_heartbeat_at"],
+            "due_at": m.get("due_at"), "stage": m.get("stage"),
+            "progress_pct": m.get("progress_pct"), "done_steps": m.get("done_steps"),
+            "total_steps": m.get("total_steps"),
+        })
+    out["active"] = active
+
+    # ── 3) Jadwal kerjaan: task yang punya due_at ──
+    deadlines = []
+    for r in con.execute(
+        "SELECT t.id, t.title, t.assignee, t.status, m.due_at, m.stage, m.progress_pct "
+        "FROM tasks t JOIN task_meta m ON m.task_id = t.id "
+        "WHERE m.due_at IS NOT NULL AND m.due_at > 0 "
+        "AND t.status NOT IN ('done','cancelled') ORDER BY m.due_at"):
+        dd = now - r["due_at"]
+        deadlines.append({
+            "id": r["id"], "title": r["title"], "assignee": r["assignee"],
+            "status": r["status"], "due_at": r["due_at"], "stage": r["stage"],
+            "progress_pct": r["progress_pct"],
+            "overdue": dd > 0,
+            "delta_s": dd,  # positif = lewat, negatif = sisa
+        })
+    out["deadlines"] = deadlines
+
+    # ── 4) Riwayat: event terbaru + run terakhir per task ──
+    for r in con.execute(
+        "SELECT e.task_id, e.kind, e.payload, e.created_at, t.title AS title, t.status AS status "
+        "FROM task_events e LEFT JOIN tasks t ON t.id = e.task_id "
+        "ORDER BY e.created_at DESC LIMIT 200"):
+        out["events"].append({"task_id": r["task_id"], "kind": r["kind"],
+                              "payload": r["payload"], "created_at": r["created_at"],
+                              "title": r["title"], "status": r["status"]})
+    for r in con.execute(
+        "SELECT task_runs.task_id AS task_id, task_runs.profile, task_runs.step_key, "
+        "task_runs.status AS run_status, task_runs.outcome, task_runs.summary, "
+        "task_runs.started_at, task_runs.ended_at, t.title AS title "
+        "FROM task_runs LEFT JOIN tasks t ON t.id = task_runs.task_id "
+        "ORDER BY COALESCE(task_runs.ended_at, task_runs.started_at) DESC LIMIT 40"):
+        out["runs"].append({"task_id": r["task_id"], "profile": r["profile"],
+                            "step_key": r["step_key"], "status": r["run_status"],
+                            "outcome": r["outcome"], "summary": (r["summary"] or "")[:200],
+                            "started_at": r["started_at"], "ended_at": r["ended_at"],
+                            "title": r["title"]})
+
+    # ── 5) Status tim: per asisten (open / blocked / last aktif) ──
+    team = {}
+    for r in con.execute(
+        "SELECT assignee, COUNT(*) n, "
+        "SUM(CASE WHEN status IN ('ready','todo','running','scheduled','review','triage') THEN 1 ELSE 0 END) open_n, "
+        "SUM(CASE WHEN status='blocked' THEN 1 ELSE 0 END) blocked_n, "
+        "SUM(CASE WHEN status='done' THEN 1 ELSE 0 END) done_n, "
+        "MAX(COALESCE(last_heartbeat_at, created_at)) last_aktif "
+        "FROM tasks GROUP BY assignee"):
+        a = r["assignee"] or "(tanpa)"
+        team[a] = {"assignee": a, "n": r["n"], "open": r["open_n"] or 0,
+                   "blocked": r["blocked_n"] or 0, "done": r["done_n"] or 0,
+                   "last_aktif": r["last_aktif"]}
+    # urut: yang punya blocked paling banyak dulu, lalu total task
+    out["team"] = sorted(team.values(), key=lambda x: (-x["blocked"], -x["n"]))
+    # daftar assignee utk dropdown form (nama unik, termasuk yang masih punya task)
+    out["assignees"] = [r["assignee"] for r in con.execute(
+        "SELECT DISTINCT assignee FROM tasks WHERE assignee IS NOT NULL AND assignee != '' ORDER BY assignee")]
+
+    # ── 6) DTB: Decision Triage Board (guardrail server-side) ──
+    out["dtb"] = _hitung_dtb(con, now)
+    con.close()
+    return out
+
+
+# ─────────────────────────── DTB (Decision Triage Board) ───────────────────────────
+DTB_LANES = ["do_now", "schedule", "delegate", "defer", "drop"]
+BLOCKED_H = 2          # jam: blocker usia threshold utk top bar
+APPROVAL_SLA = 86400  # detik: menunggu approval > 1 hari kerja
+
+# fallback DTB saat task belum di-triage: skor 2.0 -> Delegate
+DTB_DEFAULT = {
+    "impact": 3, "urgency": 3, "risk": 3, "effort": 3,
+    "next_action": None, "decision_lane": None, "override_reason": None,
+}
+
+
+def _hitung_priority(impact, urgency, risk, effort):
+    """priority_score = 0.35*dampak + 0.30*urgensi + 0.20*risiko + 0.15*(6-effort).
+    Field yang belum di-input pakai nilai default 3 (netral). Hasil 0.0-5.0, P1-P4."""
+    i = _clamp15(impact, 3); u = _clamp15(urgency, 3)
+    r = _clamp15(risk, 3); e = _clamp15(effort, 3)
+    score = round(0.35 * i + 0.30 * u + 0.20 * r + 0.15 * (6 - e), 2)
+    tier = 1 if score >= 4 else 2 if score >= 3 else 3 if score >= 2 else 4
+    return score, tier
+
+
+def _clamp15(v, default=3):
+    try:
+        v = int(v)
+    except (TypeError, ValueError):
+        return default
+    return max(1, min(5, v))
+
+
+def _hitung_dtb(con, now):
+    """Susun data DTB live dari kanban.db. Guardrail otomatis (server-side):
+       score>=4 ATAU (impact>=4 & urgency>=4)      -> Do Now (+notify owner & escalation)
+       blocker_age>2h DAN tier P1                  -> action=Escalate (badge)
+       score>=3                                    -> Schedule
+       score>=2                                    -> Delegate
+       selain itu                                  -> Drop/Review
+       Guardrail NO-ACTION: tanpa next_action TIDAK BOLEH masuk Do Now (turun ke Delegate).
+       decision_lane manual override (isi alasan) menang atas guardrail, kecuali
+       Do Now yang masih terblokir guardrail NO-ACTION.
+    """
+    tri = {}
+    for r in con.execute("SELECT task_id, impact, urgency, risk, effort, next_action, "
+                        "decision_lane, override_reason FROM dtriage"):
+        tri[r["task_id"]] = dict(r)
+    meta = {m["task_id"]: dict(m) for m in con.execute(
+        "SELECT task_id, due_at, stage, project FROM task_meta")}
+    # usia blocker: event status dengan payload berisi "blocked"
+    blk = {}
+    for r in con.execute("SELECT task_id, MAX(created_at) bts FROM task_events "
+                        "WHERE kind='status' AND payload LIKE '%blocked%' GROUP BY task_id"):
+        blk[r["task_id"]] = r["bts"]
+    # dependency: task yang menunggu task lain (child)
+    deps = {}
+    for r in con.execute("SELECT child_id, COUNT(*) n FROM task_links GROUP BY child_id"):
+        deps[r["child_id"]] = r["n"]
+
+    cards = []
+    for r in con.execute(
+        "SELECT id, title, assignee, status, created_at, last_heartbeat_at "
+        "FROM tasks WHERE status NOT IN ('done','cancelled') "
+        "ORDER BY priority DESC, created_at DESC"):
+        tid = r["id"]
+        t = tri.get(tid, {})
+        m = meta.get(tid, {})
+        impact = _clamp15(t.get("impact"), DTB_DEFAULT["impact"])
+        urgency = _clamp15(t.get("urgency"), DTB_DEFAULT["urgency"])
+        risk = _clamp15(t.get("risk"), DTB_DEFAULT["risk"])
+        effort = _clamp15(t.get("effort"), DTB_DEFAULT["effort"])
+        score, tier = _hitung_priority(impact, urgency, risk, effort)
+        due = m.get("due_at")
+        last_hb = r["last_heartbeat_at"]
+        blocker_ts = blk.get(tid)
+        blocker_age = (now - blocker_ts) if (blocker_ts and r["status"] == "blocked") else 0
+        no_action = not (t.get("next_action") or "").strip()
+        # guardrail otomatis
+        lane = None
+        if score >= 4 or (impact >= 4 and urgency >= 4):
+            lane = "do_now"
+        elif blocker_age > BLOCKED_H * 3600 and tier == 1:
+            lane = "do_now"
+        elif score >= 3:
+            lane = "schedule"
+        elif score >= 2:
+            lane = "delegate"
+        else:
+            lane = "drop"
+        auto = True
+        override = (t.get("decision_lane") or "").strip()
+        reason = (t.get("override_reason") or "").strip()
+        if override in DTB_LANES and reason:
+            lane, auto = override, False  # manual override menang
+        escalate = bool(tier == 1 and blocker_age > BLOCKED_H * 3600)
+        # guardrail keras: NO-ACTION tidak boleh Do Now
+        notify = False
+        if lane == "do_now" and no_action:
+            lane = "delegate"
+        if lane == "do_now" and (score >= 4 or (impact >= 4 and urgency >= 4)):
+            notify = True  # notifikasi owner + escalation channel
+        cards.append({
+            "id": tid, "title": r["title"], "owner": r["assignee"] or None,
+            "status": r["status"], "impact": impact, "urgency": urgency,
+            "risk": risk, "effort": effort, "priority_score": score,
+            "tier": tier, "sla_due": due,
+            "due_delta_s": (due - now) if due else None,
+            "overdue": bool(due and due < now),
+            "blocker_age_s": blocker_age, "blocked": bool(blocker_age > 0),
+            "dependency_n": deps.get(tid, 0),
+            "next_action": (t.get("next_action") or "").strip() or None,
+            "decision_lane": lane, "auto": auto,
+            "escalate": escalate, "notify": notify,
+            "override_reason": reason,
+            "stage": m.get("stage"), "project": m.get("project"),
+            "last_hb": last_hb,
+            "last_heartbeat_at": r["last_heartbeat_at"],
+            "created_at": r["created_at"],
+        })
+
+    lanes = {l: [c for c in cards if c["decision_lane"] == l] for l in DTB_LANES}
+    for l in DTB_LANES:
+        lanes[l].sort(key=lambda c: (-c["priority_score"], c.get("sla_due") or 9e15))
+
+    # ── Top Bar: hanya angka yang memicu aksi ──
+    p1 = [c for c in cards if c["tier"] == 1]
+    p1_overdue = [c for c in p1 if c["overdue"]]
+    due24 = [c for c in cards
+             if (c["due_delta_s"] is not None and 0 <= c["due_delta_s"] <= 86400)
+             or (c["overdue"] and c["due_delta_s"] < 0)]
+    blocked_long = [c for c in cards if c["blocker_age_s"] > BLOCKED_H * 3600]
+    # menunggu approval > SLA: task running/scheduled/review/blocked yang belum
+    # heartbeat (last_heartbeat_at / created_at) melebihi 1 hari kerja
+    waiting = [c for c in cards
+               if c["status"] in ("running", "scheduled", "review", "blocked")
+               and (now - (c.get("last_heartbeat_at") or c["created_at"] or 0)) > APPROVAL_SLA]
+    no_owner = [c for c in cards if not c["owner"]]
+    no_action = [c for c in cards if not c["next_action"]]
+
+    def _ids(cs):
+        return [c["id"] for c in cs]
+
+    topbar = {
+        "p1_overdue": len(p1_overdue), "p1_overdue_ids": _ids(p1_overdue),
+        "due_24h": len(due24), "due_24h_ids": _ids(due24),
+        "blocked_gt2h": len(blocked_long), "blocked_gt2h_ids": _ids(blocked_long),
+        "wait_approval": len(waiting), "wait_approval_ids": _ids(waiting),
+        "no_owner": len(no_owner), "no_owner_ids": _ids(no_owner),
+        "no_action": len(no_action), "no_action_ids": _ids(no_action),
+    }
+    return {"lanes": lanes, "cards": cards, "topbar": topbar, "now": now}
 
 
 def set_provider_key(provider, key):
@@ -960,6 +1235,7 @@ button:hover {{ background:var(--brand-100); border-color:var(--brand-200); colo
 }}
 </style>
 <link rel="stylesheet" href="/mods/provmgmt.css">
+<link rel="stylesheet" href="/mods/control.css">
 </head>
 <body>
 <header>
@@ -975,6 +1251,7 @@ button:hover {{ background:var(--brand-100); border-color:var(--brand-200); colo
     <button class="tab ide" data-proj="ide">💡 Ide Novel</button>
     <button class="tab monitor" data-proj="monitor">📊 Monitoring</button>
     <button class="tab provmgmt" data-proj="provmgmt">⚙️ Providers</button>
+    <button class="tab control" data-proj="control">⚡ Control</button>
 
   </div>
   <div class="legend">
@@ -993,9 +1270,11 @@ button:hover {{ background:var(--brand-100); border-color:var(--brand-200); colo
 <div id="view-ide" style="display:none"></div>
 <div id="view-monitor" style="display:none"></div>
 <div id="view-provmgmt" style="display:none"></div>
+<div id="view-control" style="display:none"></div>
 <script>
 // Modul tab opsional: di-load terpisah, update file = reload, tidak ganggu app utama
 document.write('<script src="/mods/provmgmt.js">' + '</' + 'script>');
+document.write('<script src="/mods/control.js">' + '</' + 'script>');
 </script>
 <script>
 const DATA = {data};
@@ -1211,6 +1490,7 @@ function terapkanView() {{
   const vi = document.getElementById('view-ide');
   const vm = document.getElementById('view-monitor');
   const vpm = document.getElementById('view-provmgmt');
+  const vc = document.getElementById('view-control');
   if (projAktif === 'baca') {{
     papan.style.display = 'none';
     vn.style.display = '';
@@ -1219,8 +1499,10 @@ function terapkanView() {{
     vi.style.display = 'none';
     vm.style.display = 'none';
     vpm.style.display = 'none';
+    vc.style.display = 'none';
     stopMonitorRefresh();
     stopPMRefresh();
+    stopControlRefresh();
     muatNovel();
     muatDraft();
     muatReview();
@@ -1232,8 +1514,10 @@ function terapkanView() {{
     vi.style.display = '';
     vm.style.display = 'none';
     vpm.style.display = 'none';
+    vc.style.display = 'none';
     stopMonitorRefresh();
     stopPMRefresh();
+    stopControlRefresh();
     muatIde();
   }} else if (projAktif === 'monitor') {{
     papan.style.display = 'none';
@@ -1243,7 +1527,9 @@ function terapkanView() {{
     vi.style.display = 'none';
     vm.style.display = '';
     vpm.style.display = 'none';
+    vc.style.display = 'none';
     stopPMRefresh();
+    stopControlRefresh();
     startMonitorRefresh();
   }} else if (projAktif === 'provmgmt') {{
     papan.style.display = 'none';
@@ -1253,8 +1539,22 @@ function terapkanView() {{
     vi.style.display = 'none';
     vm.style.display = 'none';
     vpm.style.display = '';
+    vc.style.display = 'none';
     stopMonitorRefresh();
+    stopControlRefresh();
     startPMRefresh();
+  }} else if (projAktif === 'control') {{
+    papan.style.display = 'none';
+    vn.style.display = 'none';
+    vd.style.display = 'none';
+    vr.style.display = 'none';
+    vi.style.display = 'none';
+    vm.style.display = 'none';
+    vpm.style.display = 'none';
+    vc.style.display = '';
+    stopMonitorRefresh();
+    stopPMRefresh();
+    startControlRefresh();
   }} else {{
     papan.style.display = '';
     vn.style.display = 'none';
@@ -1263,8 +1563,10 @@ function terapkanView() {{
     vi.style.display = 'none';
     vm.style.display = 'none';
     vpm.style.display = 'none';
+    vc.style.display = 'none';
     stopMonitorRefresh();
     stopPMRefresh();
+    stopControlRefresh();
     gambar();
   }}
 }}
@@ -1716,6 +2018,18 @@ function stopPMRefresh() {{
   if (m && m.stop) m.stop();
 }}
 
+// === control center tab (delegasi ke modul eksternal /mods/control.js) ===
+// startControlRefresh / stopControlRefresh dipanggil dari terapkanView.
+// Modul mendaftarkan diri via window.KanbanModules.control (start, stop, load).
+function startControlRefresh() {{
+  const m = (window.KanbanModules && window.KanbanModules.control);
+  if (m && m.start) m.start();
+}}
+function stopControlRefresh() {{
+  const m = (window.KanbanModules && window.KanbanModules.control);
+  if (m && m.stop) m.stop();
+}}
+
 // === init: restore dari hash (refresh gak reset) ===
 if (location.hash) {{
   bacaHash();   // baca #baca/<novel>?part=  atau  #proj/<x>
@@ -1758,6 +2072,8 @@ def serve(port=PORT):
                 self._json(baca_novel())
             elif path == "/api/monitoring":
                 self._json(baca_monitoring())
+            elif path == "/api/control":
+                self._json(baca_control())
             elif path == "/api/provider-mgmt":
                 self._json(baca_provider_mgmt())
             elif path == "/api/ide":
@@ -1850,7 +2166,8 @@ def serve(port=PORT):
                     con.execute(
                         "INSERT INTO tasks (id,title,body,status,priority,created_at,created_by,workspace_kind)"
                         " VALUES (?,?,?,?,?,?,?,?)",
-                        (tid, judul, body, hermes, 0, int(time.time()), "board-dalang", "kanban"))
+                        (tid, judul, body, hermes, 0, int(time.time()), "board-dalang",
+                         _ws_kind(req.get("workspace_path"))))
                     # Simpan subdivisi ke task_meta jika ada
                     subdivisi = (req.get("subdivisi") or "").strip()
                     if subdivisi:
@@ -1942,7 +2259,7 @@ def serve(port=PORT):
                     else:
                         self._json({"ok": True, "provider": provider})
                 elif self.path == "/api/provider-add-account":
-                    # tambah akun baru (multi-akun) untuk provider: {provider, name, key}
+                    # tambah akun baru (multi-akun / key pool): {provider, name, key}
                     provider = (req.get("provider") or "").strip()
                     if not provider:
                         raise ValueError("provider wajib")
@@ -1953,6 +2270,131 @@ def serve(port=PORT):
                         self._json({"ok": False, "error": result["error"]}, 400)
                     else:
                         self._json({"ok": True, "provider": provider, "account": result.get("account")})
+                elif self.path == "/api/control":
+                    # Control Center quick-action. Dua operasi:
+                    #   {action:"create", title, assignee, due_at, priority, status, body}
+                    #   {action:"set",    id, status}
+                    import time as _t
+                    import uuid as _uuid
+                    nowi = int(_t.time())
+                    act = (req.get("action") or "").strip()
+                    if act == "create":
+                        judul = (req.get("title") or "").strip()
+                        if not judul:
+                            raise ValueError("judul task wajib diisi")
+                        status = (req.get("status") or "backlog").strip()
+                        if status not in VALID:
+                            raise ValueError("status tidak sah (pakai " + "/".join(VALID) + ")")
+                        hermes = {"backlog": "todo", "ready": "ready", "in_progress": "running",
+                                  "blocked": "blocked", "review": "ready", "done": "done"}[status]
+                        assignee = (req.get("assignee") or "").strip()
+                        prio = int(req.get("priority") or 0)
+                        body = (req.get("body") or "")
+                        tid = "t_" + _uuid.uuid4().hex[:8]
+                        con.execute(
+                            "INSERT INTO tasks (id,title,body,status,priority,created_at,created_by,"
+                            "workspace_kind,assignee) VALUES (?,?,?,?,?,?,?,?,?)",
+                            (tid, judul, body, hermes, prio, nowi, "control-center",
+                             _ws_kind(req.get("workspace_path")),
+                             assignee or None))
+                        due = (req.get("due_at") or 0)
+                        try:
+                            due = int(due)
+                        except (TypeError, ValueError):
+                            due = 0
+                        if due > 0:
+                            con.execute(
+                                "INSERT INTO task_meta (task_id, due_at, updated_at) VALUES (?,?,?)",
+                                (tid, due, nowi))
+                        con.execute(
+                            "INSERT INTO task_events (task_id, kind, payload, created_at) "
+                            "VALUES (?,?,?,?)",
+                            (tid, "created", json.dumps({"by": "control-center"}, ensure_ascii=False), nowi))
+                        con.commit()
+                        self._json({"ok": True, "id": tid, "status": hermes, "action": "create"})
+                    elif act == "set":
+                        tid = (req.get("id") or "").strip()
+                        status = (req.get("status") or "").strip()
+                        if not tid or status not in VALID:
+                            raise ValueError("id + status wajib (status valid: " + "/".join(VALID) + ")")
+                        # 'review' bukan status hermes native -> simpan 'ready' + flag stage
+                        hermes = {"backlog": "todo", "ready": "ready", "in_progress": "running",
+                                  "blocked": "blocked", "review": "ready", "done": "done"}[status]
+                        cur = con.execute("UPDATE tasks SET status=? WHERE id=?", (hermes, tid))
+                        if status == "done":
+                            con.execute("UPDATE tasks SET completed_at=? WHERE id=?", (nowi, tid))
+                        con.execute(
+                            "INSERT INTO task_events (task_id, kind, payload, created_at) VALUES (?,?,?,?)",
+                            (tid, "status", json.dumps({"to": status, "by": "control-center"}, ensure_ascii=False), nowi))
+                        con.commit()
+                        self._json({"ok": cur.rowcount > 0, "id": tid, "status": hermes,
+                                    "action": "set",
+                                    **({} if cur.rowcount > 0 else {"error": "task tak ditemukan"})})
+                    elif act == "triage":
+                        # DTB: simpan skor triage + lane keputusan per task.
+                        # {id, impact, urgency, risk, effort, next_action,
+                        #  decision_lane?, override_reason?}
+                        tid = (req.get("id") or "").strip()
+                        if not tid:
+                            raise ValueError("id task wajib")
+                        lane_manual = (req.get("decision_lane") or "").strip() or None
+                        reason = (req.get("override_reason") or "").strip() or None
+                        if lane_manual and lane_manual not in DTB_LANES:
+                            raise ValueError("decision_lane tidak valid (" + "/".join(DTB_LANES) + ")")
+                        if (lane_manual or reason) and not reason:
+                            raise ValueError("override lane manual wajib disertai alasan singkat")
+                        # guardrail server-side: NO-ACTION tidak boleh masuk Do Now
+                        na = (req.get("next_action") or "").strip()
+                        if lane_manual == "do_now" and not na:
+                            lane_manual = "delegate"
+                            reason = (reason + " · " if reason else "") + "guardrail: tanpa next_action tidak boleh Do Now"
+                        con.execute(
+                            "CREATE TABLE IF NOT EXISTS dtriage ("
+                            " task_id TEXT PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE,"
+                            " impact INTEGER, urgency INTEGER, risk INTEGER, effort INTEGER,"
+                            " next_action TEXT, decision_lane TEXT, override_reason TEXT,"
+                            " updated_at INTEGER)")
+                        con.execute(
+                            "INSERT INTO dtriage (task_id, impact, urgency, risk, effort, next_action,"
+                            " decision_lane, override_reason, updated_at) VALUES (?,?,?,?,?,?,?,?,?)"
+                            " ON CONFLICT(task_id) DO UPDATE SET impact=excluded.impact,"
+                            " urgency=excluded.urgency, risk=excluded.risk, effort=excluded.effort,"
+                            " next_action=excluded.next_action, decision_lane=excluded.decision_lane,"
+                            " override_reason=excluded.override_reason, updated_at=excluded.updated_at",
+                            (tid, _clamp15(req.get("impact")), _clamp15(req.get("urgency")),
+                             _clamp15(req.get("risk")), _clamp15(req.get("effort")),
+                             na or None, lane_manual, reason, nowi))
+                        # aksi kartu: ubah status/owner sesuai tombol yang dipencet
+                        status_map = {"assign": "in_progress", "escalate": "blocked",
+                                      "schedule": "in_progress", "delegate": "in_progress", "drop": "backlog"}
+                        tombol = (req.get("action_btn") or "").strip()
+                        if tombol in status_map:
+                            hermes2 = {"in_progress": "running", "blocked": "blocked",
+                                       "backlog": "todo"}[status_map[tombol]]
+                            con.execute("UPDATE tasks SET status=? WHERE id=?", (hermes2, tid))
+                            if tombol == "assign":
+                                owner = (req.get("owner") or "").strip()
+                                if owner:
+                                    con.execute("UPDATE tasks SET assignee=? WHERE id=?", (owner, tid))
+                            if tombol == "escalate":
+                                # catatan escalation ke event (audit trail + basis usia blocker)
+                                payload = json.dumps({"to": "blocked", "by": "control-center",
+                                                      "note": "escalate (DTB): P1, blocker>2 jam atau manual"},
+                                                     ensure_ascii=False)
+                            else:
+                                payload = json.dumps({"to": status_map[tombol], "by": "control-center",
+                                                      "dtb_btn": tombol,
+                                                      "lane": lane_manual or "auto"}, ensure_ascii=False)
+                            con.execute(
+                                "INSERT INTO task_events (task_id, kind, payload, created_at) VALUES (?,?,?,?)",
+                                (tid, "status", payload, nowi))
+                        con.commit()
+                        self._json({"ok": True, "id": tid, "action": "triage",
+                                    "decision_lane": lane_manual,
+                                    **({"note": "guardrail NO-ACTION: dipindah ke Delegate"}
+                                       if (lane_manual == "delegate" and "guardrail" in (reason or "")) else {})})
+                    else:
+                        raise ValueError("action tidak dikenal: " + act)
                 else:
                     con.close()
                     return self.send_error(404)
