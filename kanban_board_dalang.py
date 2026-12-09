@@ -1235,6 +1235,7 @@ button:hover {{ background:var(--brand-100); border-color:var(--brand-200); colo
 }}
 </style>
 <link rel="stylesheet" href="/mods/provmgmt.css">
+<link rel="stylesheet" href="/mods/ptb.css">
 <link rel="stylesheet" href="/mods/control.css">
 </head>
 <body>
@@ -1251,6 +1252,7 @@ button:hover {{ background:var(--brand-100); border-color:var(--brand-200); colo
     <button class="tab ide" data-proj="ide">💡 Ide Novel</button>
     <button class="tab monitor" data-proj="monitor">📊 Monitoring</button>
     <button class="tab provmgmt" data-proj="provmgmt">⚙️ Providers</button>
+    <button class="tab ptb" data-proj="ptb">🚦 PTB</button>
     <button class="tab control" data-proj="control">⚡ Control</button>
 
   </div>
@@ -1270,10 +1272,12 @@ button:hover {{ background:var(--brand-100); border-color:var(--brand-200); colo
 <div id="view-ide" style="display:none"></div>
 <div id="view-monitor" style="display:none"></div>
 <div id="view-provmgmt" style="display:none"></div>
+<div id="view-ptb" style="display:none"></div>
 <div id="view-control" style="display:none"></div>
 <script>
 // Modul tab opsional: di-load terpisah, update file = reload, tidak ganggu app utama
 document.write('<script src="/mods/provmgmt.js">' + '</' + 'script>');
+document.write('<script src="/mods/ptb.js">' + '</' + 'script>');
 document.write('<script src="/mods/control.js">' + '</' + 'script>');
 </script>
 <script>
@@ -1490,6 +1494,7 @@ function terapkanView() {{
   const vi = document.getElementById('view-ide');
   const vm = document.getElementById('view-monitor');
   const vpm = document.getElementById('view-provmgmt');
+  const vptb = document.getElementById('view-ptb');
   const vc = document.getElementById('view-control');
   if (projAktif === 'baca') {{
     papan.style.display = 'none';
@@ -1499,6 +1504,7 @@ function terapkanView() {{
     vi.style.display = 'none';
     vm.style.display = 'none';
     vpm.style.display = 'none';
+    vptb.style.display = 'none';
     vc.style.display = 'none';
     stopMonitorRefresh();
     stopPMRefresh();
@@ -1514,6 +1520,7 @@ function terapkanView() {{
     vi.style.display = '';
     vm.style.display = 'none';
     vpm.style.display = 'none';
+    vptb.style.display = 'none';
     vc.style.display = 'none';
     stopMonitorRefresh();
     stopPMRefresh();
@@ -1527,6 +1534,7 @@ function terapkanView() {{
     vi.style.display = 'none';
     vm.style.display = '';
     vpm.style.display = 'none';
+    vptb.style.display = 'none';
     vc.style.display = 'none';
     stopPMRefresh();
     stopControlRefresh();
@@ -1539,10 +1547,25 @@ function terapkanView() {{
     vi.style.display = 'none';
     vm.style.display = 'none';
     vpm.style.display = '';
+    vptb.style.display = 'none';
     vc.style.display = 'none';
     stopMonitorRefresh();
     stopControlRefresh();
     startPMRefresh();
+  }} else if (projAktif === 'ptb') {{
+    papan.style.display = 'none';
+    vn.style.display = 'none';
+    vd.style.display = 'none';
+    vr.style.display = 'none';
+    vi.style.display = 'none';
+    vm.style.display = 'none';
+    vpm.style.display = 'none';
+    vptb.style.display = '';
+    vc.style.display = 'none';
+    stopMonitorRefresh();
+    stopPMRefresh();
+    stopControlRefresh();
+    startPTBRefresh();
   }} else if (projAktif === 'control') {{
     papan.style.display = 'none';
     vn.style.display = 'none';
@@ -1551,6 +1574,7 @@ function terapkanView() {{
     vi.style.display = 'none';
     vm.style.display = 'none';
     vpm.style.display = 'none';
+    vptb.style.display = 'none';
     vc.style.display = '';
     stopMonitorRefresh();
     stopPMRefresh();
@@ -1563,6 +1587,7 @@ function terapkanView() {{
     vi.style.display = 'none';
     vm.style.display = 'none';
     vpm.style.display = 'none';
+    vptb.style.display = 'none';
     vc.style.display = 'none';
     stopMonitorRefresh();
     stopPMRefresh();
@@ -2030,6 +2055,18 @@ function stopControlRefresh() {{
   if (m && m.stop) m.stop();
 }}
 
+// === Provider Triage Board tab (delegasi ke modul eksternal /mods/ptb.js) ===
+// startPTBRefresh / stopPTBRefresh dipanggil dari terapkanView.
+// Modul mendaftarkan diri via window.KanbanModules.ptb (start, stop, load).
+function startPTBRefresh() {{
+  const m = (window.KanbanModules && window.KanbanModules.ptb);
+  if (m && m.start) m.start();
+}}
+function stopPTBRefresh() {{
+  const m = (window.KanbanModules && window.KanbanModules.ptb);
+  if (m && m.stop) m.stop();
+}}
+
 // === init: restore dari hash (refresh gak reset) ===
 if (location.hash) {{
   bacaHash();   // baca #baca/<novel>?part=  atau  #proj/<x>
@@ -2076,6 +2113,10 @@ def serve(port=PORT):
                 self._json(baca_control())
             elif path == "/api/provider-mgmt":
                 self._json(baca_provider_mgmt())
+            elif path == "/api/ptb":
+                # Provider Triage Board (OmniRoute) — read-only
+                import ptb_module
+                self._json(ptb_module.baca_ptb())
             elif path == "/api/ide":
                 self._json(baca_ide())
             elif path == "/api/draft":
@@ -2270,6 +2311,21 @@ def serve(port=PORT):
                         self._json({"ok": False, "error": result["error"]}, 400)
                     else:
                         self._json({"ok": True, "provider": provider, "account": result.get("account")})
+                elif self.path == "/api/ptb":
+                    # POST: simpan triage PTB (override lane + next_action). read-only DB OmniRoute.
+                    import ptb_module
+                    key = (req.get("key") or "").strip()
+                    if not key:
+                        raise ValueError("key wajib")
+                    ptb_module.simpan_triage(
+                        key,
+                        impact=req.get("impact"), urgency=req.get("urgency"),
+                        risk=req.get("risk"), effort=req.get("effort"),
+                        next_action=req.get("next_action"),
+                        decision_lane=req.get("decision_lane"),
+                        override_reason=req.get("override_reason"))
+                    self._json({"ok": True, "key": key,
+                                "lane": req.get("decision_lane") or "auto"})
                 elif self.path == "/api/control":
                     # Control Center quick-action. Dua operasi:
                     #   {action:"create", title, assignee, due_at, priority, status, body}

@@ -1,0 +1,98 @@
+/* PTB — Provider Triage Board tab (kanban 8081)
+ * Data: GET /api/ptb (OmniRoute DB, read-only)
+ * Pola: decision-first (DTB). 5 lane keputusan + top bar angka-aksi.
+ * Semua class di-prefiks .ptb- agar tidak bentrok global.
+ */
+.tab.ptb { color:#7bd6ff; font-weight:700; }
+.tab.ptb.active { background:#7bd6ff; color:#0f0f14; }
+
+#view-ptb { padding:14px 18px; }
+.ptb-container { max-width:1400px; margin:0 auto; font-family:inherit; }
+.ptb-empty { color:#8a95a8; font-size:13px; padding:24px; text-align:center; }
+.ptb-err { color:#ff7b7b; font-size:12px; margin:8px 0; }
+
+/* Top bar sticky */
+.ptb-topbar {
+  position:sticky; top:0; z-index:5; background:#0f0f14;
+  border-bottom:1px solid #1e2230; padding:10px 0 12px;
+  margin-bottom:14px;
+}
+.ptb-topbar-title { font-size:13px; font-weight:700; color:#e6edf7; margin-bottom:8px; }
+.ptb-topbar-title .ptb-sub { font-size:10.5px; font-weight:400; color:#8a95a8; margin-left:6px; }
+.ptb-chips { display:flex; gap:6px; flex-wrap:wrap; }
+.ptb-chip {
+  background:#161a26; border:1px solid #2a2f42; border-radius:6px;
+  padding:4px 9px; font-size:11px; color:#c5ccd9;
+  display:inline-flex; align-items:center; gap:5px;
+}
+.ptb-chip b { font-size:13px; }
+.ptb-chip.p1 { border-color:#ff5c5c; color:#ffb4b4; }
+.ptb-chip.warn { border-color:#ffd166; color:#ffe9a8; }
+
+/* Filter */
+.ptb-filter { display:flex; gap:6px; flex-wrap:wrap; margin:10px 0 12px; }
+.ptb-filter button {
+  background:#161a26; color:#c5ccd9; border:1px solid #2a2f42;
+  border-radius:6px; padding:4px 10px; font-size:11px; cursor:pointer;
+}
+.ptb-filter button.on { background:#7bd6ff; color:#0f0f14; border-color:#7bd6ff; font-weight:700; }
+
+/* 5 lane horizontal */
+.ptb-lanes { display:grid; grid-template-columns:repeat(5, minmax(220px,1fr)); gap:10px; }
+@media (max-width:900px){ .ptb-lanes { grid-template-columns:repeat(2,1fr); } }
+@media (max-width:560px){ .ptb-lanes { grid-template-columns:1fr; } }
+
+.ptb-lane { background:#121623; border:1px solid #1e2230; border-radius:8px; padding:8px; min-height:120px; }
+.ptb-lane.l-fix { border-top:3px solid #ff5c5c; }
+.ptb-lane.l-sched { border-top:3px solid #ffd166; }
+.ptb-lane.l-deleg { border-top:3px solid #4dabff; }
+.ptb-lane.l-defer { border-top:3px solid #9aa3b8; }
+.ptb-lane.l-drop { border-top:3px solid #444c63; }
+
+.ptb-lane-head { display:flex; align-items:center; gap:6px; font-size:12px; font-weight:700; color:#e6edf7; padding:2px 4px 8px; }
+.ptb-lane-head .ptb-lane-n { margin-left:auto; background:#1e2230; color:#9aa3b8; border-radius:10px; padding:0 7px; font-size:11px; }
+.ptb-lane-desc { font-size:10px; color:#8a95a8; padding:0 4px 8px; }
+
+/* Card */
+.ptb-card { background:#161a26; border:1px solid #232838; border-radius:6px; padding:8px 9px; margin-bottom:6px; font-size:11px; }
+.ptb-card.t1 { border-left:3px solid #ff5c5c; }
+.ptb-card.t2 { border-left:3px solid #ffd166; }
+.ptb-card.t3 { border-left:3px solid #4dabff; }
+.ptb-card.t4 { border-left:3px solid #6c7690; }
+.ptb-card-top { display:flex; align-items:flex-start; gap:6px; }
+.ptb-card-title { flex:1; }
+.ptb-card-title b { font-size:12px; color:#e6edf7; display:block; }
+.ptb-card-id { font-size:9.5px; color:#6c7690; font-family:monospace; }
+.ptb-badges { display:flex; flex-wrap:wrap; gap:3px; }
+.ptb-tier { font-size:10px; font-weight:700; padding:1px 5px; border-radius:4px; }
+.ptb-tier.p1 { background:#3a1520; color:#ff8f8f; }
+.ptb-tier.p2 { background:#3a3015; color:#ffe08f; }
+.ptb-tier.p3 { background:#15303a; color:#8fd6ff; }
+.ptb-tier.p4 { background:#2a2e3d; color:#9aa3b8; }
+.ptb-score { font-size:10px; color:#c5ccd9; background:#1e2230; padding:1px 5px; border-radius:4px; }
+.ptb-badge { font-size:9.5px; padding:1px 5px; border-radius:4px; }
+.ptb-badge.fix { background:#3a1520; color:#ff8f8f; }
+.ptb-badge.sched { background:#3a3015; color:#ffe08f; }
+.ptb-badge.deleg { background:#15303a; color:#8fd6ff; }
+.ptb-badge.defer { background:#2a2e3d; color:#9aa3b8; }
+.ptb-badge.drop { background:#1e2230; color:#6c7690; }
+.ptb-badge.blocked { background:#3a1520; color:#ff8f8f; }
+.ptb-badge.exp { background:#3a1520; color:#ff8f8f; }
+.ptb-badge.rl { background:#3a3015; color:#ffe08f; }
+.ptb-badge.err { background:#3a1520; color:#ff8f8f; }
+.ptb-badge.idle { background:#1e2230; color:#6c7690; }
+
+.ptb-meta { display:flex; flex-wrap:wrap; gap:5px; margin-top:5px; font-size:10px; color:#9aa3b8; }
+.ptb-meta .off { color:#4dabff; }
+.ptb-meta .on { color:#5dff8f; }
+.ptb-meta .err { color:#ff8f8f; }
+.ptb-scores { display:flex; gap:5px; margin-top:6px; }
+.ptb-scores label { font-size:9px; color:#8a95a8; display:block; margin-bottom:1px; }
+.ptb-scores select { width:34px; background:#1e2230; color:#e6edf7; border:1px solid #2a2f42; border-radius:4px; font-size:10px; }
+.ptb-na { margin-top:6px; }
+.ptb-na input[type=text] { width:100%; background:#1e2230; color:#e6edf7; border:1px solid #2a2f42; border-radius:4px; font-size:10.5px; padding:4px 6px; box-sizing:border-box; }
+.ptb-na select { width:100%; background:#1e2230; color:#e6edf7; border:1px solid #2a2f42; border-radius:4px; font-size:10.5px; padding:3px 4px; box-sizing:border-box; margin-top:4px; }
+.ptb-na button { margin-top:5px; width:100%; background:#7bd6ff; color:#0f0f14; border:none; border-radius:4px; font-size:11px; font-weight:700; padding:4px; cursor:pointer; }
+.ptb-fb { font-size:10px; margin-top:4px; min-height:12px; }
+.ptb-fb.ok { color:#5dff8f; }
+.ptb-fb.err { color:#ff8f8f; }
