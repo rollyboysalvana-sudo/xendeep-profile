@@ -1,0 +1,28 @@
+{
+  "generated_at": "2026-12-11T15:11:03Z",
+  "pre_warm_count": 1,
+  "recommendations": [
+    {
+      "provider": "kiro",
+      "reason": "exhausted",
+      "predicted_exhausted_at": 1797001796734,
+      "recommended_fallbacks": [
+        "aihorde",
+        "freebuff",
+        "anyapi"
+      ],
+      "primary_fallback": "aihorde",
+      "action": "PREWARM (read-only: recommendation only, no auto-reorder yet)"
+    }
+  ],
+  "routable_pool": [
+    "aihorde",
+    "freebuff",
+    "anyapi",
+    "veoaifree-web",
+    "agnes",
+    "openrouter",
+    "cohere",
+    "minimax-code"
+  ]
+}
