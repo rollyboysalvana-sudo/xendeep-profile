@@ -1,0 +1,122 @@
+{
+  "generated_at": "2026-12-11T12:48:24Z",
+  "providers": {
+    "aihorde": {
+      "name": "aihorde",
+      "is_active": true,
+      "health_score": 100.0,
+      "last_success_ms": 8,
+      "error_rate_24h": 0.0,
+      "total_calls_24h": 50,
+      "quota_remaining": null,
+      "backoff_level": 0,
+      "status": "healthy"
+    },
+    "veoaifree-web": {
+      "name": "veoaifree-web",
+      "is_active": true,
+      "health_score": 97.0,
+      "last_success_ms": 1699,
+      "error_rate_24h": 0.06,
+      "total_calls_24h": 50,
+      "quota_remaining": null,
+      "backoff_level": 0,
+      "status": "healthy"
+    },
+    "cohere": {
+      "name": "cohere",
+      "is_active": true,
+      "health_score": 78.2,
+      "last_success_ms": 834,
+      "error_rate_24h": 0.4368,
+      "total_calls_24h": 87,
+      "quota_remaining": null,
+      "backoff_level": 0,
+      "status": "degraded"
+    },
+    "codebuddy-intl": {
+      "name": "codebuddy-intl",
+      "is_active": true,
+      "health_score": 92.4,
+      "last_success_ms": 3,
+      "error_rate_24h": 0.1511,
+      "total_calls_24h": 139,
+      "quota_remaining": null,
+      "backoff_level": 0,
+      "status": "healthy"
+    },
+    "agnes": {
+      "name": "agnes",
+      "is_active": true,
+      "health_score": 78.2,
+      "last_success_ms": 4782,
+      "error_rate_24h": 0.4362,
+      "total_calls_24h": 1286,
+      "quota_remaining": null,
+      "backoff_level": 0,
+      "status": "degraded"
+    },
+    "freebuff": {
+      "name": "freebuff",
+      "is_active": true,
+      "health_score": 97.2,
+      "last_success_ms": 7,
+      "error_rate_24h": 0.0566,
+      "total_calls_24h": 53,
+      "quota_remaining": null,
+      "backoff_level": 0,
+      "status": "healthy"
+    },
+    "anyapi": {
+      "name": "anyapi",
+      "is_active": true,
+      "health_score": 97.0,
+      "last_success_ms": 1217,
+      "error_rate_24h": 0.06,
+      "total_calls_24h": 50,
+      "quota_remaining": null,
+      "backoff_level": 0,
+      "status": "healthy"
+    },
+    "kiro": {
+      "name": "kiro",
+      "is_active": true,
+      "health_score": 69.1,
+      "last_success_ms": 16,
+      "error_rate_24h": 0.6173,
+      "total_calls_24h": 81,
+      "quota_remaining": null,
+      "backoff_level": 0,
+      "status": "degraded"
+    },
+    "openrouter": {
+      "name": "openrouter",
+      "is_active": true,
+      "health_score": 78.1,
+      "last_success_ms": 572,
+      "error_rate_24h": 0.4387,
+      "total_calls_24h": 310,
+      "quota_remaining": null,
+      "backoff_level": 0,
+      "status": "degraded"
+    },
+    "minimax-code": {
+      "name": "minimax-code",
+      "is_active": true,
+      "health_score": 50.0,
+      "last_success_ms": 0,
+      "error_rate_24h": 1.0,
+      "total_calls_24h": 49,
+      "quota_remaining": null,
+      "backoff_level": 0,
+      "status": "degraded"
+    }
+  },
+  "summary": {
+    "total": 10,
+    "healthy": 5,
+    "degraded": 5,
+    "error": 0,
+    "unknown": 0
+  }
+}

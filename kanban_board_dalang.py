@@ -24,6 +24,7 @@ import sqlite3
 import sys
 import uuid
 from pathlib import Path
+from kanban_mods.json_sse import parse_json_safe
 
 DB = Path.home() / ".hermes" / "kanban.db"
 OUT = Path.home() / "kanban-dalang.html"
@@ -214,7 +215,7 @@ def baca_ide():
     q = base / "researcher_processed.json"
     if q.exists():
         try:
-            rp = json.loads(q.read_text(encoding="utf-8"))
+            rp = parse_json_safe(q.read_text(encoding="utf-8"), default={}, source_label="researcher_processed")
         except Exception:
             rp = {}
     d = Path("/root/novel/fanmtl/DISKUSI-3NOVEL.md")
@@ -952,11 +953,15 @@ header {{ padding:14px 18px; border-bottom:1px solid var(--border);
 h1 {{ font-size:15px; margin:0; font-weight:800; letter-spacing:.01em; }}
 h1 span {{ color:var(--brand); }}
 #status {{ font-size:12px; color:var(--text-muted); font-weight:500; }}
-.tabs {{ display:flex; gap:4px; padding:3px; background:var(--surface-2); border-radius:10px; flex-wrap:wrap; }}
-.tab {{ border:none; background:transparent; color:var(--text-muted); font-size:11.5px; font-weight:600;
-  padding:5px 11px; border-radius:8px; cursor:pointer; white-space:nowrap; }}
-.tab:hover {{ color:var(--text); }}
+.tabs {{ display:flex; gap:6px; padding:4px 6px; background:var(--surface-2); border-radius:12px; flex-wrap:wrap; }}
+.tab {{ border:none; background:transparent; color:var(--text-muted); font-size:11px; font-weight:600;
+  padding:5px 10px; border-radius:8px; cursor:pointer; white-space:nowrap; transition:all .15s; }}
+.tab:hover {{ color:var(--text); background:color-mix(in oklab,var(--surface) 60%,transparent); }}
 .tab.active {{ background:var(--brand); color:#fff; box-shadow:0 1px 4px -1px var(--brand); }}
+.tab-group {{ display:flex; gap:3px; align-items:center; padding:0 2px; }}
+.tab-group + .tab-group {{ border-left:1px solid var(--border); padding-left:8px; margin-left:2px; }}
+.tab-group-label {{ font-size:9px; color:var(--text-muted); text-transform:uppercase; letter-spacing:.06em;
+  font-weight:700; padding:0 6px 0 2px; user-select:none; }}
 .tag.proj {{ background:color-mix(in oklab,var(--blue) 10%,transparent);
   border-color:color-mix(in oklab,var(--blue) 25%,transparent); color:var(--blue); font-weight:600; }}
 .tab.baca-novel {{ color:var(--brand); font-weight:700; }}
@@ -1237,6 +1242,7 @@ button:hover {{ background:var(--brand-100); border-color:var(--brand-200); colo
 <link rel="stylesheet" href="/mods/provmgmt.css">
 <link rel="stylesheet" href="/mods/ptb.css">
 <link rel="stylesheet" href="/mods/control.css">
+<link rel="stylesheet" href="/mods/schedule.css">
 </head>
 <body>
 <header>
@@ -1244,17 +1250,26 @@ button:hover {{ background:var(--brand-100); border-color:var(--brand-200); colo
   <h1>Kanban <span>Dalang</span></h1>
   <span id="status"></span>
   <div class="tabs" id="tabs">
-    <button class="tab active" data-proj="all">Semua</button>
-    <button class="tab" data-proj="novel">Novel</button>
-    <button class="tab" data-proj="imagina">ImaginaDevApp</button>
-    <button class="tab" data-proj="umum">Proses</button>
-    <button class="tab baca-novel" data-proj="baca">📖 Baca Novel</button>
-    <button class="tab ide" data-proj="ide">💡 Ide Novel</button>
-    <button class="tab monitor" data-proj="monitor">📊 Monitoring</button>
-    <button class="tab provmgmt" data-proj="provmgmt">⚙️ Providers</button>
-    <button class="tab ptb" data-proj="ptb">🚦 PTB</button>
-    <button class="tab control" data-proj="control">⚡ Control</button>
-
+    <div class="tab-group">
+      <span class="tab-group-label">Papan</span>
+      <button class="tab active" data-proj="all">Semua</button>
+      <button class="tab" data-proj="novel">Novel</button>
+      <button class="tab" data-proj="imagina">Imagina</button>
+      <button class="tab" data-proj="umum">Proses</button>
+    </div>
+    <div class="tab-group">
+      <span class="tab-group-label">Novel</span>
+      <button class="tab baca-novel" data-proj="baca">📖 Baca</button>
+      <button class="tab ide" data-proj="ide">💡 Ide</button>
+      <button class="tab schedule" data-proj="jadwal">📅 Jadwal</button>
+    </div>
+    <div class="tab-group">
+      <span class="tab-group-label">Sistem</span>
+      <button class="tab monitor" data-proj="monitor">📊 Monitor</button>
+      <button class="tab provmgmt" data-proj="provmgmt">⚙️ Providers</button>
+      <button class="tab ptb" data-proj="ptb">🚦 PTB</button>
+      <button class="tab control" data-proj="control">⚡ Control</button>
+    </div>
   </div>
   <div class="legend">
     <span><b>satu kartu, satu pemilik</b></span>
@@ -1274,11 +1289,13 @@ button:hover {{ background:var(--brand-100); border-color:var(--brand-200); colo
 <div id="view-provmgmt" style="display:none"></div>
 <div id="view-ptb" style="display:none"></div>
 <div id="view-control" style="display:none"></div>
+<div id="view-schedule" style="display:none"></div>
 <script>
 // Modul tab opsional: di-load terpisah, update file = reload, tidak ganggu app utama
 document.write('<script src="/mods/provmgmt.js">' + '</' + 'script>');
 document.write('<script src="/mods/ptb.js">' + '</' + 'script>');
 document.write('<script src="/mods/control.js">' + '</' + 'script>');
+document.write('<script src="/mods/schedule.js">' + '</' + 'script>');
 </script>
 <script>
 const DATA = {data};
@@ -1496,6 +1513,7 @@ function terapkanView() {{
   const vpm = document.getElementById('view-provmgmt');
   const vptb = document.getElementById('view-ptb');
   const vc = document.getElementById('view-control');
+  const vs = document.getElementById('view-schedule');
   if (projAktif === 'baca') {{
     papan.style.display = 'none';
     vn.style.display = '';
@@ -1506,6 +1524,7 @@ function terapkanView() {{
     vpm.style.display = 'none';
     vptb.style.display = 'none';
     vc.style.display = 'none';
+    vs.style.display = 'none';
     stopMonitorRefresh();
     stopPMRefresh();
     stopControlRefresh();
@@ -1522,9 +1541,11 @@ function terapkanView() {{
     vpm.style.display = 'none';
     vptb.style.display = 'none';
     vc.style.display = 'none';
+    vs.style.display = 'none';
     stopMonitorRefresh();
     stopPMRefresh();
     stopControlRefresh();
+    stopScheduleRefresh();
     muatIde();
   }} else if (projAktif === 'monitor') {{
     papan.style.display = 'none';
@@ -1536,8 +1557,10 @@ function terapkanView() {{
     vpm.style.display = 'none';
     vptb.style.display = 'none';
     vc.style.display = 'none';
+    vs.style.display = 'none';
     stopPMRefresh();
     stopControlRefresh();
+    stopScheduleRefresh();
     startMonitorRefresh();
   }} else if (projAktif === 'provmgmt') {{
     papan.style.display = 'none';
@@ -1549,8 +1572,10 @@ function terapkanView() {{
     vpm.style.display = '';
     vptb.style.display = 'none';
     vc.style.display = 'none';
+    vs.style.display = 'none';
     stopMonitorRefresh();
     stopControlRefresh();
+    stopScheduleRefresh();
     startPMRefresh();
   }} else if (projAktif === 'ptb') {{
     papan.style.display = 'none';
@@ -1562,9 +1587,11 @@ function terapkanView() {{
     vpm.style.display = 'none';
     vptb.style.display = '';
     vc.style.display = 'none';
+    vs.style.display = 'none';
     stopMonitorRefresh();
     stopPMRefresh();
     stopControlRefresh();
+    stopScheduleRefresh();
     startPTBRefresh();
   }} else if (projAktif === 'control') {{
     papan.style.display = 'none';
@@ -1576,9 +1603,26 @@ function terapkanView() {{
     vpm.style.display = 'none';
     vptb.style.display = 'none';
     vc.style.display = '';
+    vs.style.display = 'none';
     stopMonitorRefresh();
     stopPMRefresh();
     startControlRefresh();
+    stopScheduleRefresh();
+  }} else if (projAktif === 'jadwal') {{
+    papan.style.display = 'none';
+    vn.style.display = 'none';
+    vd.style.display = 'none';
+    vr.style.display = 'none';
+    vi.style.display = 'none';
+    vm.style.display = 'none';
+    vpm.style.display = 'none';
+    vptb.style.display = 'none';
+    vc.style.display = 'none';
+    vs.style.display = '';
+    stopMonitorRefresh();
+    stopPMRefresh();
+    stopControlRefresh();
+    startScheduleRefresh();
   }} else {{
     papan.style.display = '';
     vn.style.display = 'none';
@@ -1589,9 +1633,11 @@ function terapkanView() {{
     vpm.style.display = 'none';
     vptb.style.display = 'none';
     vc.style.display = 'none';
+    vs.style.display = 'none';
     stopMonitorRefresh();
     stopPMRefresh();
     stopControlRefresh();
+    stopScheduleRefresh();
     gambar();
   }}
 }}
@@ -2142,6 +2188,23 @@ def serve(port=PORT):
                     self._json(baca_satu_part(seg[2], seg[3]))
                 else:
                     self.send_error(404)
+            elif path == "/api/schedule":
+                # Jadwal per-novel (tab 'Jadwal')
+                sys.path.insert(0, "/root/kanban_mods")
+                import novel_schedule
+                self._json(novel_schedule.baca_schedule_all())
+            elif path.startswith("/api/schedule/"):
+                nid = urllib.parse.unquote(path[len("/api/schedule/"):])
+                if nid and ".." not in nid:
+                    sys.path.insert(0, "/root/kanban_mods")
+                    import novel_schedule
+                    self._json(novel_schedule.baca_schedule_satu(nid))
+                else:
+                    self.send_error(400)
+            elif path == "/api/roles-mapping":
+                sys.path.insert(0, "/root/kanban_mods")
+                import novel_schedule
+                self._json(novel_schedule.get_role_mapping())
             elif path.startswith("/mods/"):
                 # Sajikan modul JS/CSS dari /root/kanban_mods/
                 fname = Path(path.split("/mods/")[-1])
@@ -2326,6 +2389,35 @@ def serve(port=PORT):
                         override_reason=req.get("override_reason"))
                     self._json({"ok": True, "key": key,
                                 "lane": req.get("decision_lane") or "auto"})
+                elif self.path == "/api/schedule":
+                    # POST: update progress / simpan jadwal novel
+                    sys.path.insert(0, "/root/kanban_mods")
+                    import novel_schedule
+                    act = (req.get("action") or "").strip()
+                    if act == "progress":
+                        nid = (req.get("novel") or "").strip()
+                        tahap = (req.get("tahap") or "").strip()
+                        progress = int(req.get("progress") or 0)
+                        status = req.get("status")
+                        note = req.get("note", "")
+                        if not nid or not tahap:
+                            raise ValueError("novel + tahap wajib")
+                        res = novel_schedule.update_progress(nid, tahap, progress, status, note)
+                        self._json(res)
+                    elif act == "init":
+                        # Inisialisasi jadwal semua novel dari /api/novels
+                        novels = baca_novel().get("novels", [])
+                        res = novel_schedule.init_schedule_semua(novels)
+                        self._json(res)
+                    elif act == "save":
+                        nid = (req.get("novel") or "").strip()
+                        data = req.get("data") or {}
+                        if not nid:
+                            raise ValueError("novel wajib")
+                        res = novel_schedule.simpan_schedule(nid, data)
+                        self._json(res)
+                    else:
+                        raise ValueError("action tidak dikenal: " + act)
                 elif self.path == "/api/control":
                     # Control Center quick-action. Dua operasi:
                     #   {action:"create", title, assignee, due_at, priority, status, body}
