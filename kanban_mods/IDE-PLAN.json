@@ -4,7 +4,7 @@
   "summary": {
     "active": 10,
     "planned": 4,
-    "discovered": 2,
+    "discovered": 3,
     "implemented": 6,
     "rejected": 2,
     "parked": 1
@@ -36,6 +36,15 @@
       "status": "active",
       "priority": "high",
       "source": "optimizer idea #3"
+    },
+    {
+      "id": "D-04",
+      "title": "HyperFrames (HeyGen) → upgrade tike-video pipeline",
+      "url": "https://github.com/heygen-com/hyperframes",
+      "notes": "Open-source AI video editor (Apache 2.0): HTML/CSS/JS+media → deterministic MP4, built for agents, no React. CLI: npx skills add heygen-com/hyperframes / `hyperframes` CLI. Relevan ke skill tike-video (sekarang ffmpeg Ken Burns offline). Upgrade: text hierarchy + captions + transitions lebih kaya, edit per-frame via agent, deterministik (reproducible). Cek: butuh Node >=22.19 + npm. Mode lokal vs Studio (Studio butuh HeyGen account + credits; CLI lokal = OSS core gratis).",
+      "status": "discovered",
+      "priority": "medium",
+      "source": "chat 2026-12-11"
     }
   ],
   "active": [
