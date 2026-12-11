@@ -1,0 +1,257 @@
+{
+  "generated_at": "2026-12-11T16:47:20Z",
+  "purpose": "Master idea plan: satu tempat semua ide (scanned + roadmap + discovered) supaya tidak hilang. Update tiap kali diskusi menghasilkan ide baru (add ke 'discovered' dengan id D-xx).",
+  "summary": {
+    "active": 10,
+    "planned": 4,
+    "discovered": 2,
+    "implemented": 6,
+    "rejected": 2,
+    "parked": 1
+  },
+  "discovered": [
+    {
+      "id": "D-01",
+      "title": "OFM: adopt live upstream model sync (Zen OpenCode + Kilo pool)",
+      "url": "https://github.com/Ebony-Vinyl/dsh-our-free-model",
+      "notes": "OFM kita (:18902) sudah pakai plugin ini. Adopt patterns: (1) selector hanya broadcast model AVAILABLE (uji dulu, hapus yang 'Model is unavailable'/404, simpan alasannya di settings), (2) 429/quota JANGAN dianggap reject model, (3) thinking strength via parameter `reasoning` real (Off/Low/Med/High, default High) — bukan prompt hack, (4) local forward port OpenAI-compatible. Cek: model list kita di settings.json masih static snapshot? Kalau iya, upgrade ke live-sync.",
+      "status": "discovered",
+      "priority": "high",
+      "source": "chat 2026-12-11"
+    },
+    {
+      "id": "D-02",
+      "title": "Turnitout patterns → novel-humanizer upgrade",
+      "url": "https://github.com/AhmadHassan-BTed/Turnitout-Humanizer",
+      "notes": "Approach deterministik (zero LLM): 16-stage transform pipeline + placeholder masking (protect em-dash KEEPER kita saat rewrite) + ZipPy entropy metric (zlib/lzma perplexity) untuk UKUR hasil humanize. Implement: entropy_check() sebelum/sesudah + masking layer ke skill novel-humanizer. Engine-nya sendiri server-side (repo cuma docs/UI) — adaptasi polanya, bukan fork.",
+      "status": "discovered",
+      "priority": "medium",
+      "source": "chat 2026-12-11"
+    },
+    {
+      "id": "D-03",
+      "title": "Quota-Aware Router → integrate OFM combos",
+      "url": "local",
+      "notes": "quota_router.py (Fase 1-2 done) menghasilkan ranking aihorde>freebuff>anyapi>veoaifree>agnes>openrouter. Integrasi: rekomendasi masuk ke combo config OFM (settings.json) sebagai urutan fallback — R-GW-05.",
+      "status": "active",
+      "priority": "high",
+      "source": "optimizer idea #3"
+    }
+  ],
+  "active": [
+    {
+      "title": "Local tiny router LLM (1B params) for smart model selection",
+      "description": "Run a tiny model locally that picks the best provider/model based on prompt type, cost, latency history.",
+      "impact": "high",
+      "effort": "high",
+      "category": "cost+performance",
+      "radical": true,
+      "added_at": "2026-11-28T09:40:13.895339Z",
+      "scan_id": "opt-1795858813",
+      "status": "active",
+      "source": "optimizer-backlog"
+    },
+    {
+      "title": "Service Discovery / Config-Driven Endpoints",
+      "description": "13 hardcoded localhost URLs. Replace with service registry (Consul/etcd) or central config. Enable multi-host, zero-config deploy.",
+      "impact": "high",
+      "effort": "high",
+      "category": "architecture",
+      "radical": true,
+      "added_at": "2026-11-28T09:44:17.769Z",
+      "source": "optimizer-backlog",
+      "status": "active"
+    },
+    {
+      "title": "Provider-Agnostic Model Capability Matrix",
+      "description": "Auto-benchmark all models on: coding, reasoning, creative, speed, cost. Route based on task fingerprint. Continuous eval via synthetic prompts.",
+      "impact": "high",
+      "effort": "high",
+      "category": "performance+cost",
+      "radical": true,
+      "added_at": "2026-11-28T09:44:17.769Z",
+      "source": "optimizer-backlog",
+      "status": "active"
+    },
+    {
+      "title": "Declarative Skill Composition (YAML → Graph)",
+      "description": "Skills as DAG nodes. Define workflows in YAML. Engine handles parallelization, caching, retry, observability. Like Airflow but for LLM agents.",
+      "impact": "high",
+      "effort": "very high",
+      "category": "dx+architecture",
+      "radical": true,
+      "added_at": "2026-11-28T09:44:17.769Z",
+      "source": "optimizer-backlog",
+      "status": "active"
+    },
+    {
+      "title": "Event-Driven Hermes (Webhooks > Polling)",
+      "description": "Providers push completions via webhook. Hermes becomes event consumer. Zero polling latency. Works with any provider supporting callbacks.",
+      "impact": "high",
+      "effort": "very high",
+      "category": "architecture",
+      "radical": true,
+      "added_at": "2026-11-28T09:44:17.769Z",
+      "source": "optimizer-backlog",
+      "status": "active"
+    },
+    {
+      "title": "In-process scheduler replacing system cron",
+      "description": "APScheduler or custom async scheduler inside Hermes. Zero fork overhead, job dependencies, better observability.",
+      "impact": "medium",
+      "effort": "medium",
+      "category": "architecture",
+      "radical": true,
+      "added_at": "2026-11-28T09:40:13.895437Z",
+      "scan_id": "opt-1795858813",
+      "status": "active",
+      "source": "optimizer-backlog"
+    },
+    {
+      "title": "Git-backed config with semantic merge",
+      "description": "Config as Git repo. Changes via PR, semantic merge for YAML, full audit trail, branch per environment.",
+      "impact": "medium",
+      "effort": "high",
+      "category": "dx",
+      "radical": true,
+      "added_at": "2026-11-28T09:40:13.895480Z",
+      "scan_id": "opt-1795858813",
+      "status": "active",
+      "source": "optimizer-backlog"
+    },
+    {
+      "title": "Break Circular/Heavy Dependencies",
+      "description": "Module 'pip' imported 126 times. Consider: interface segregation, dependency inversion, or split into submodules.",
+      "impact": "medium",
+      "effort": "high",
+      "category": "architecture",
+      "radical": false,
+      "added_at": "2026-11-28T09:44:17.769Z",
+      "source": "optimizer-backlog",
+      "status": "active"
+    },
+    {
+      "title": "Quota-Aware Model Router",
+      "description": "Track per-provider quota in real-time. Route requests to providers with remaining quota. Predict exhaustion, pre-warm alternatives.",
+      "impact": "very high",
+      "effort": "high",
+      "category": "cost+performance",
+      "radical": true,
+      "added_at": "2026-11-28T09:44:17.769Z",
+      "source": "optimizer-backlog",
+      "status": "active"
+    }
+  ],
+  "planned": [
+    {
+      "id": "R-GW-04",
+      "title": "Circuit breaker per provider",
+      "description": "Trip breaker saat provider error berulang (3x 5xx dalam 5 menit) → exclude sementara dari routing.",
+      "impact": "high",
+      "effort": "medium",
+      "category": "reliability",
+      "status": "planned",
+      "source": "gateway-router-wiki"
+    },
+    {
+      "id": "R-GW-05",
+      "title": "Auto-reorder combos dari route score",
+      "description": "Terapkan ranking quota_router.py ke fallback chain combos. Dry-run dulu + rollback aman (config git-backed).",
+      "impact": "high",
+      "effort": "medium",
+      "category": "routing",
+      "status": "planned",
+      "source": "gateway-router-wiki"
+    },
+    {
+      "id": "R-GW-06",
+      "title": "Alert Telegram proaktif (degradasi provider)",
+      "description": "Push notifikasi saat provider degradasi dari call_logs 24h, bukan cron pasif. Chat 6846685643.",
+      "impact": "medium",
+      "effort": "low",
+      "category": "observability",
+      "status": "planned",
+      "source": "gateway-router-wiki"
+    },
+    {
+      "id": "R-GW-07",
+      "title": "Dry-run + rollback auto (config git-backed)",
+      "description": "Uji routing baru di dry-run; rollback otomatis jika metrik meleset. Git as source of truth.",
+      "impact": "high",
+      "effort": "medium",
+      "category": "safety",
+      "status": "planned",
+      "source": "gateway-router-wiki"
+    }
+  ],
+  "parked": [
+    {
+      "id": "R-GW-08",
+      "title": "Self-tuning router (learning rate + A/B)",
+      "description": "Tuning prediksi exhaustion; bandingkan route score vs hasil aktual (A/B).",
+      "impact": "low",
+      "effort": "very high",
+      "category": "cost+performance",
+      "status": "parked",
+      "source": "gateway-router-wiki"
+    }
+  ],
+  "implemented": [
+    {
+      "title": "Convert agent cron jobs to no_agent scripts",
+      "implemented_at": "2026-12-11T12:38:32.346206+00:00",
+      "note": "11/14 cron jobs already no_agent. fb1fb65dca9d + 82940df0459c = LLM jobs (keep agent mode)"
+    },
+    {
+      "title": "Unified SSE/JSON parser as WASM module",
+      "implemented_at": "2026-12-11T14:19:02.188093+00:00",
+      "commit": "$(git log --oneline -1 | awk '{print $1}')",
+      "scan_id": "opt-rescue-xendeep",
+      "note": "Rescue: Zork died read-only, Xendeep executed directly"
+    },
+    {
+      "title": "Unified Error Handling Middleware",
+      "implemented_at": "2026-12-11T14:19:02.188093+00:00",
+      "commit": "$(git log --oneline -1 | awk '{print $1}')",
+      "scan_id": "opt-rescue-xendeep",
+      "note": "Rescue: Zork died read-only, Xendeep executed directly"
+    },
+    {
+      "title": "Shared JSON/SSE Parser Library",
+      "implemented_at": "2026-12-11T14:19:02.188093+00:00",
+      "commit": "$(git log --oneline -1 | awk '{print $1}')",
+      "scan_id": "opt-rescue-xendeep",
+      "note": "Rescue: Zork died read-only, Xendeep executed directly"
+    },
+    {
+      "title": "Provider Health Scoring & Auto-Rotation",
+      "implemented_at": "2026-12-11T14:19:02.188093+00:00",
+      "commit": "$(git log --oneline -1 | awk '{print $1}')",
+      "scan_id": "opt-rescue-xendeep",
+      "note": "Rescue: Zork died read-only, Xendeep executed directly"
+    },
+    {
+      "title": "Semantic Context Compression via Local Embeddings",
+      "implemented_at": "2026-12-11T14:47:12.709330+00:00",
+      "commit": "semantic_index.py",
+      "note": "FTS5+hashed-vector, stdlib zero-dep, 43% saved on demo. Optional real-embedder hook."
+    }
+  ],
+  "rejected": [
+    {
+      "title": "Replace 9router polling with gRPC streaming",
+      "reason": "Out of scope / very high effort / upstream blocker (OmniRoute HTTP-only)",
+      "rejected_at": "2026-12-11T12:39:14.314007+00:00"
+    },
+    {
+      "title": "Hermes as a Library, Not a Process",
+      "reason": "Out of scope / very high effort / upstream blocker (OmniRoute HTTP-only)",
+      "rejected_at": "2026-12-11T12:39:14.314007+00:00"
+    }
+  ],
+  "protocol": {
+    "add_idea": "Add entry ke 'discovered' (id D-nn, url, notes, status=discovered, priority). Setelah di-prioritaskan mastermind → pindah ke active/planned.",
+    "close_idea": "Pindah ke implemented (dengan commit sha) atau rejected (dengan reason) — jangan hapus.",
+    "review_cadence": "Nightly optimizer sync sudah report; review IDE-PLAN tiap ada ide baru + mingguan."
+  }
+}
