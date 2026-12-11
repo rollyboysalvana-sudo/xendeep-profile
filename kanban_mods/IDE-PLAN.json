@@ -4,7 +4,7 @@
   "summary": {
     "active": 10,
     "planned": 4,
-    "discovered": 3,
+    "discovered": 4,
     "implemented": 6,
     "rejected": 2,
     "parked": 1
@@ -42,6 +42,15 @@
       "title": "HyperFrames (HeyGen) → upgrade tike-video pipeline",
       "url": "https://github.com/heygen-com/hyperframes",
       "notes": "Open-source AI video editor (Apache 2.0): HTML/CSS/JS+media → deterministic MP4, built for agents, no React. CLI: npx skills add heygen-com/hyperframes / `hyperframes` CLI. Relevan ke skill tike-video (sekarang ffmpeg Ken Burns offline). Upgrade: text hierarchy + captions + transitions lebih kaya, edit per-frame via agent, deterministik (reproducible). Cek: butuh Node >=22.19 + npm. Mode lokal vs Studio (Studio butuh HeyGen account + credits; CLI lokal = OSS core gratis).",
+      "status": "discovered",
+      "priority": "medium",
+      "source": "chat 2026-12-11"
+    },
+    {
+      "id": "D-05",
+      "title": "Agent-Reach: ordered-fallback internet channel pattern",
+      "url": "https://github.com/Panniantong/Agent-Reach",
+      "notes": "Multi-channel internet access (X, Reddit, YouTube, GitHub, XiaoHongShu, V2EX, Bilibili). Design pattern layak diadopsi: (1) tiap platform = ordered list tools (primary + fallbacks), (2) state terpusat di ~/.agent-reach/ (easy upgrade/uninstall), (3) CLI `agent-reach <channel> <action> [args]`, (4) install via uv, JANGAN PyPI (nama sama project beda), (5) never paste keys in chat (run `agent-reach configure`). ENV KITA = no internet (proxy localhost) — jadi Agent-Reach utk eksekutor dgn akses internet langsung, TIDAK di env ini. Yang diadopsi ke skill kita: pola ordered-fallback tools + centralized state dir + 'reuse login, never ask password' untuk browser tools.",
       "status": "discovered",
       "priority": "medium",
       "source": "chat 2026-12-11"
