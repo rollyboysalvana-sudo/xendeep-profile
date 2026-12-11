@@ -199,7 +199,15 @@ Fase 4: Self-tuning
 | R-GW-08 | Self-tuning (learning rate + A/B) | 4 | LOW |
 
 **Fase 1 = DONE** (quota_router.py + cron + endpoint live).
-**Fase 2 = project selanjutnya** (R-GW-01/02/03).
+**Fase 2 = DONE** (R-GW-01/02/03) — implementasi:
+- `provider_quota_fill.py` — backfill + ongoing, 0→85 baris, idempotent (cron 30m)
+- `exhaustion_predictor.py` — predicted_exhausted_at + pre_warm flag (cron 2h)
+- `prewarm_fallback.py` — rekomendasi fallback (read-only, belum auto-reorder)
+- Endpoint `/api/quota-router` = 3-in-1 (quota + exhaustion + prewarm)
+- Cron: `05e357527ac7` (fill 30m) + `950aa0304df0` (predictor+prewarm 2h)
+
+**Fase 3 = project selanjutnya** (R-GW-04/05/06/07): circuit breaker,
+auto-reorder combos, alert Telegram proaktif, dry-run+rollback.
 
 ---
 
