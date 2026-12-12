@@ -1,0 +1,145 @@
+#!/usr/bin/env bash
+# Tike Video v6 — Auto-Fit Text (multi-line, auto-shrink font)
+# Beda dari v5:
+#   - Text di-wrap jadi multi-line (bukan 2 line fixed) di WRAP char/baris
+#   - Font auto-shrink: mulai 52px, kalau line terpanjang > WRAP char → turun
+#     sampai fit dalam TEXT_W, floor 30px
+#   - Text block vertikal-center di frame (Y computed dari jumlah line)
+# Cocok buat quote narasi yang panjang (70-130 char).
+# 9:16 1080x1920, h264, faststart
+set -euo pipefail
+
+HOOKS="${1:-/root/.hermes/profiles/tike/workspace/hooks_sewa_jiwa.txt}"
+BG="${2:-/root/novel/naskah/sewa-jiwa/sampul.png}"
+DUR_TOTAL="${3:-45}"
+OUT="${4:-/root/.hermes/profiles/tike/workspace/sewa_jiwa_v6.mp4}"
+
+FPS=30; W=1080; H=1920
+FONT="/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+FONT_R="/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+[ -f "$FONT" ] || FONT=""
+[ -f "$FONT_R" ] || FONT_R=""
+
+MARGIN=108
+TEXT_W=$((W - 2*MARGIN))      # 864
+WRAP=24                       # char/baris (safe @ ~26px/char)
+FS_MAX=52; FS_MIN=30         # font range
+
+H_COUNT=$(grep -c "^--- BAB" "$HOOKS" 2>/dev/null || echo 1)
+H_DUR=$(( (DUR_TOTAL - 4) / H_COUNT ))
+[ $H_DUR -lt 4 ] && H_DUR=4
+[ $H_DUR -gt 14 ] && H_DUR=14
+CTA_DUR=4
+TOTAL=$(( H_COUNT * H_DUR + CTA_DUR ))
+echo "Hooks: $H_COUNT, per-hook: ${H_DUR}s, CTA: ${CTA_DUR}s, total: ${TOTAL}s"
+
+TMP=$(mktemp -d /tmp/hermes-tike-v6-XXXXXX)
+trap 'rm -rf "$TMP"' EXIT
+
+# === parse hooks → multi-line wrapped quote + computed font per hook ===
+IDX=0
+while IFS= read -r line; do
+  [ -z "$line" ] && continue
+  case "$line" in
+    "--- BAB"*)  IDX=$((IDX+1)) ;;
+    "QUOTE:"*)
+      QUOTE="${line#QUOTE: }"
+      : > "$TMP/h${IDX}_q.txt"
+      FSF="$TMP/h${IDX}_fs.txt"; echo "$FS_MAX" > "$FSF"
+      CUR=""; MAXLEN=0
+      for WORD in $QUOTE; do
+        L=${#WORD}
+        if [ -z "$CUR" ]; then
+          CUR="$WORD"
+        elif [ $(( ${#CUR} + 1 + L )) -le $WRAP ]; then
+          CUR="$CUR $WORD"
+        else
+          printf '%s\n' "$CUR" >> "$TMP/h${IDX}_q.txt"
+          CUR="$WORD"
+        fi
+        [ ${#CUR} -gt $MAXLEN ] && MAXLEN=${#CUR}
+      done
+      [ -n "$CUR" ] && printf '%s\n' "$CUR" >> "$TMP/h${IDX}_q.txt"
+      NLINES=$(grep -c . "$TMP/h${IDX}_q.txt")
+      if [ $MAXLEN -gt $WRAP ]; then
+        FS=$(( FS_MAX * WRAP / MAXLEN ))
+        [ $FS -lt $FS_MIN ] && FS=$FS_MIN
+        [ $FS -gt $FS_MAX ] && FS=$FS_MAX
+      else
+        FS=$FS_MAX
+      fi
+      echo "$FS" > "$FSF"
+      echo "  h${IDX}: ${NLINES} line(s), maxlen=${MAXLEN}, font=${FS}px"
+      ;;
+  esac
+done < "$HOOKS"
+
+# CTA text
+echo "SEWA JIWA" > "$TMP/cta_title.txt"
+echo "Baca gratis di xEndEep" > "$TMP/cta_sub.txt"
+
+# === PASS 1: per-hook clips ===
+for i in $(seq 1 $H_COUNT); do
+  QF="$TMP/h${i}_q.txt"
+  FSZ=$(cat "$TMP/h${i}_fs.txt")
+  NLINES=$(grep -c . "$QF")
+  TOP=$(( (H - NLINES * FSZ) / 2 ))
+  [ $TOP -lt 200 ] && TOP=200
+  if [ $((i % 2)) -eq 1 ]; then Z="min(1+0.0005*on,1.07)"; else Z="1.07-0.0005*on"; fi
+  ffmpeg -y -loop 1 -i "$BG" \
+    -vf "scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},\
+zoompan=z='${Z}':d=1:s=${W}x${H}:fps=${FPS},\
+drawtext=fontfile='${FONT}':textfile='${QF}':fontsize=${FSZ}:fontcolor=white:\
+borderw=4:bordercolor=black@0.7:shadowcolor=black:shadowx=3:shadowy=4:\
+x=(w-text_w)/2:y=${TOP}:line_spacing=8:\
+enable='between(t,0.2,${H_DUR})',\
+fade=t=in:st=0.2:d=0.4,fade=t=out:st=$((H_DUR-1)):d=0.8" \
+    -t $H_DUR -r $FPS -c:v libx264 -preset ultrafast -crf 23 -pix_fmt yuv420p -an \
+    "$TMP/c${i}.mp4" 2>/dev/null
+  echo "  clip c${i} ok (${NLINES}L, ${FSZ}px)"
+done
+
+# === CTA clip ===
+ffmpeg -y -loop 1 -i "$BG" \
+  -vf "scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},\
+zoompan=z='min(1+0.0003*on,1.03)':d=1:s=${W}x${H}:fps=${FPS},\
+drawtext=fontfile='${FONT}':textfile='${TMP}/cta_title.txt':fontsize=70:fontcolor=white:\
+borderw=4:bordercolor=black@0.7:shadowcolor=black:shadowx=4:shadowy=5:\
+x=(w-text_w)/2:y=h*0.44:enable='between(t,0.3,${CTA_DUR})',\
+fade=t=in:st=0.3:d=0.5,\
+drawtext=fontfile='${FONT_R}':textfile='${TMP}/cta_sub.txt':fontsize=40:fontcolor=0xFFD700:\
+borderw=3:bordercolor=black@0.7:shadowcolor=black:shadowx=2:shadowy=3:\
+x=(w-text_w)/2:y=h*0.54:enable='between(t,0.8,${CTA_DUR})',\
+fade=t=in:st=0.8:d=0.5" \
+  -t $CTA_DUR -r $FPS -c:v libx264 -preset ultrafast -crf 23 -pix_fmt yuv420p -an \
+  "$TMP/cta.mp4" 2>/dev/null
+echo "  cta clip ok"
+
+# === PASS 2: xfade concat ===
+NCLIPS=$((H_COUNT + 1))
+if [ $NCLIPS -eq 1 ]; then
+  ffmpeg -y -i "$TMP/c1.mp4" -c copy "$OUT" 2>/dev/null
+else
+  XD=1
+  X="[0:v][1:v]xfade=transition=fadeblack:duration=${XD}:offset=$((H_DUR-1))[xf1]"
+  PREV="xf1"
+  for j in $(seq 2 $((NCLIPS - 1))); do
+    NEXT="xf${j}"
+    OFF=$(( j * H_DUR - j ))
+    X="${X};[${PREV}][${j}:v]xfade=transition=fadeblack:duration=${XD}:offset=${OFF}[${NEXT}]"
+    PREV="${NEXT}"
+  done
+  FINAL_XF="${PREV}"
+  IN=""
+  for i in $(seq 0 $((NCLIPS - 1))); do
+    if [ $i -lt $H_COUNT ]; then IN="$IN -i $TMP/c$((i+1)).mp4"; else IN="$IN -i $TMP/cta.mp4"; fi
+  done
+  FINAL_DUR=$(( H_COUNT * H_DUR + CTA_DUR - (NCLIPS - 1) ))
+  ffmpeg -y $IN -filter_complex "$X" -map "[${FINAL_XF}]" \
+    -t $FINAL_DUR -r $FPS -c:v libx264 -preset fast -crf 22 -pix_fmt yuv420p \
+    -movflags +faststart -an "$OUT" 2>/dev/null
+fi
+
+echo "=== RESULT ==="
+ffprobe -v quiet -show_format "$OUT" 2>/dev/null | grep -E "duration|size"
+echo "DONE: $OUT ($(du -h "$OUT" | cut -f1))"

@@ -1,0 +1,93 @@
+{
+ "asisten": "Xiaochen",
+ "versi": 1,
+ "dibuat": "2026-11-26 03:44",
+ "diperbarui": "2026-11-26 03:46",
+ "S": [
+  {
+   "id": "s001",
+   "isi": "Menulis prosa 26 bab, 51k kata, selesai tanpa putus",
+   "bobot": 5,
+   "bukti": "bab-01..26.md, PDF 227 hlm",
+   "dicatat": "2026-11-26"
+  },
+  {
+   "id": "s002",
+   "isi": "Mempertahankan suara narator konsisten di 26 bab berbeda",
+   "bobot": 5,
+   "bukti": "review 4 asisten: suara aku konsisten",
+   "dicatat": "2026-11-26"
+  },
+  {
+   "id": "s003",
+   "isi": "Detail sensorik dari perkakas rumah tangga",
+   "bobot": 4,
+   "bukti": "review Xiaochen sendiri: kekuatan terbesar",
+   "dicatat": "2026-11-26"
+  }
+ ],
+ "W": [
+  {
+   "id": "s004",
+   "isi": "Frasa tic 'aku baru tahu artinya bertahun-tahun kemudian' dipakai 8x dalam 3 bab",
+   "bobot": 5,
+   "bukti": "review 4 asisten, semua menandai",
+   "dicatat": "2026-11-26"
+  },
+  {
+   "id": "s005",
+   "isi": "Semua tokoh bicara dengan dialek retoris yang sama",
+   "bobot": 5,
+   "bukti": "Nara 13 th bicara seperti filsuf",
+   "dicatat": "2026-11-26"
+  },
+  {
+   "id": "s006",
+   "isi": "Bab tanpa perubahan di dunia luar — hanya perubahan di dalam dada",
+   "bobot": 4,
+   "bukti": "bab 13 sebelum revisi",
+   "dicatat": "2026-11-26"
+  },
+  {
+   "id": "s011",
+   "isi": "Frasa tic berulang 8x dalam 3 bab",
+   "bobot": 5,
+   "bukti": "review 4 asisten",
+   "skill_terkait": "menulis-prosa",
+   "dicatat": "2026-11-26"
+  }
+ ],
+ "O": [
+  {
+   "id": "s007",
+   "isi": "Pasar novel spekulatif Indonesia masih tipis",
+   "bobot": 4,
+   "bukti": "",
+   "dicatat": "2026-11-26"
+  },
+  {
+   "id": "s008",
+   "isi": "xEndEep + Play Books siap menerima",
+   "bobot": 3,
+   "bukti": "EPUB & PDF sudah lolos verifikasi",
+   "dicatat": "2026-11-26"
+  }
+ ],
+ "T": [
+  {
+   "id": "s009",
+   "isi": "Model gratis bisa menggantikan model kuat tanpa peringatan",
+   "bobot": 5,
+   "bukti": "nemotron bikin hang 8 menit",
+   "dicatat": "2026-11-26"
+  },
+  {
+   "id": "s010",
+   "isi": "Sesi panjang bikin context membengkak",
+   "bobot": 3,
+   "bukti": "2.429 pesan satu sesi",
+   "dicatat": "2026-11-26"
+  }
+ ],
+ "catatan_peninjauan": ""
+}
