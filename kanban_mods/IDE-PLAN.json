@@ -41,10 +41,11 @@
       "id": "D-04",
       "title": "HyperFrames (HeyGen) → upgrade tike-video pipeline",
       "url": "https://github.com/heygen-com/hyperframes",
-      "notes": "Open-source AI video editor (Apache 2.0): HTML/CSS/JS+media → deterministic MP4, built for agents, no React. CLI: npx skills add heygen-com/hyperframes / `hyperframes` CLI. Relevan ke skill tike-video (sekarang ffmpeg Ken Burns offline). Upgrade: text hierarchy + captions + transitions lebih kaya, edit per-frame via agent, deterministik (reproducible). Cek: butuh Node >=22.19 + npm. Mode lokal vs Studio (Studio butuh HeyGen account + credits; CLI lokal = OSS core gratis).",
-      "status": "discovered",
+      "notes": "Open-source AI video editor (Apache 2.0): HTML/CSS/JS+media → deterministic MP4, built for agents, no React. CLI: npx skills add heygen-com/hyperframes / `hyperframes` CLI. Relevan ke skill tike-video (sekarang ffmpeg Ken Burns offline). Upgrade: text hierarchy + captions + transitions lebih kaya, edit per-frame via agent, deterministik (reproducible). Cek: butuh Node >=22.19 + npm. Mode lokal vs Studio (Studio butuh HeyGen account + credits; CLI lokal = OSS core gratis). RENDER DONE: /root/hf-test/my-video/renders/my-video_2026-12-12_10-52-22.mp4 (218KB, h264 portrait 1080x1920, 8s). ROOT CAUSE stall = GSAP timeline (headless capture stall). FIX: composition static (no GSAP), CSS-only, bg gradient lokal. HyperFrames keys visibility off data-start/data-duration — works without GSAP. Chromium: HYPERFRAMES_BROWSER_PATH=/root/.cache/ms-playwright/chromium-1255. Render ~105s per 8s video. Pola utk tike-video upgrade: HTML composition -> hyperframes render -> MP4, deterministic.",
+      "status": "implemented",
       "priority": "medium",
-      "source": "chat 2026-12-11"
+      "source": "chat 2026-12-11",
+      "executable": "Y - rendered MP4 verified (h264 1080x1920 8s)"
     },
     {
       "id": "D-05",
