@@ -2,9 +2,9 @@
   "generated_at": "2026-12-11T16:47:20Z",
   "purpose": "Master idea plan: satu tempat semua ide (scanned + roadmap + discovered) supaya tidak hilang. Update tiap kali diskusi menghasilkan ide baru (add ke 'discovered' dengan id D-xx).",
   "summary": {
-    "active": 10,
+    "active": 11,
     "planned": 4,
-    "discovered": 4,
+    "discovered": 9,
     "implemented": 6,
     "rejected": 2,
     "parked": 1
@@ -54,6 +54,46 @@
       "status": "discovered",
       "priority": "medium",
       "source": "chat 2026-12-11"
+    },
+    {
+      "id": "D-06",
+      "title": "planning-with-files (PWF): 3-file markdown plan + per-turn re-injection + completion gate",
+      "source": "https://github.com/OthmanAdi/planning-with-files",
+      "notes": "Shell, 28.5k stars, MIT. Pola: task_plan.md + findings.md + progress.md yang survive /clear & compaction. Per-turn re-injection anti context-rot. Deterministic completion gate (bukan 'done' tapi 'gate passed'). Install: npm / npx skills. Pola worth-adopt: enhancement ke IDE-PLAN.json (tambah re-injection + gate) atau skill 'structured-tracker' upgrade.",
+      "executable": "Y (install gampang), tapi pola-nya yang di-adopt, bukan tool-nya",
+      "status": "discovered",
+      "priority": "medium",
+      "adopted_into": "IDE-PLAN enhancement / structured-tracker skill"
+    },
+    {
+      "id": "D-09",
+      "title": "ponytail: 'lazy senior dev' heuristic — 1 baris kalau bisa, jangan over-engineer",
+      "source": "https://github.com/DietrichGebert/ponytail",
+      "notes": "JS, 209k stars, MIT. Mindset: best code = code you never wrote. Kalau solusi 1 baris cukup, jangan bikin 50. Cocok buat code review / optimasi skill coding kita. Install: npm @dietrichgebert/ponytail, works with 20 agents. Bukan tool langsung, lebih ke heuristic/mindset untuk coding tasks.",
+      "executable": "Y (npm install), tapi nilai di heuristic-nya bukan tool-nya",
+      "status": "discovered",
+      "priority": "low",
+      "adopted_into": "clean-code / pragmatic-programmer skill enhancement"
+    },
+    {
+      "id": "D-10",
+      "title": "hermes-agent-mission-control (Hermy HQ): dashboard mission-control via Postgres message bus",
+      "source": "https://github.com/sharbelxyz/hermes-agent-mission-control",
+      "notes": "Next.js 16 + React 19 + Prisma + Postgres + Tailwind v4. 498 stars. Cockpit: dispatch work, review plans, approve side effects, browse memory, watch agent run. Message bus via Postgres shared DB. Template (bukan hosted product). Need: Postgres + env vars setup. Enhancement dari kanban 8081 kita — tambah approve/gate + memory browsing. Heavy setup, high effort.",
+      "executable": "Y tapi ribet (Postgres + Next.js + Prisma)",
+      "status": "discovered",
+      "priority": "low",
+      "adopted_into": "kanban 8081 enhancement / ops-dashboard"
+    },
+    {
+      "id": "D-11",
+      "title": "replica-skill: 11 skills clone app (recon→plan→build→test→brand→deploy, clean-room)",
+      "source": "https://github.com/Jakeschincariol/replica-skill",
+      "notes": "Python, 12k stars, MIT. 11 Claude skills: reverse-engineer app, rebuild features/flows (bukan code), test, fix user complaints, brand, deploy. Clean-room style. Install: git clone + cp ke .claude/skills/. Niche: buat clone app cepat. Bukan untuk ekosistem novel/gateway kita, tapi pola 'recon→build→test→brand' bisa di-adopt buat project rebuild. INSTALL: 11 skill copied to /root/.hermes/skills/replica-* (shared). Python tools verified: contrast.py (WCAG), parity.py (feature score), imgdiff.py, sweep.py, reviews.py, listing.py - all stdlib-only (zlib/struct/csv/json), exit 0. Format SKILL.md compatible with Hermes. Pipeline: recon->architect->design->build->backend->test->diff->entrepreneur->brand->launch->deploy.",
+      "executable": "Y - installed & verified",
+      "status": "implemented",
+      "priority": "low",
+      "adopted_into": "repaint workflow / rebuild app template"
     }
   ],
   "active": [
@@ -158,6 +198,26 @@
       "added_at": "2026-11-28T09:44:17.769Z",
       "source": "optimizer-backlog",
       "status": "active"
+    },
+    {
+      "id": "D-07",
+      "title": "gbrain: shared cited memory over Markdown via PGLite knowledge graph (MCP/CLI)",
+      "source": "https://github.com/garrytan/gbrain",
+      "notes": "TS, 34.2k stars, MIT. Save decision di satu agent, retrieve di agent lain via MCP/CLI. PGLite lokal (keyword search + typed graph dari frontmatter+wikilink). Upgrade langsung dari MEMORY.md kita: dari flat markdown jadi graph + citation. Self-host (PGLite) atau hosted gbrain.io. Need: Node + PGLite setup + MCP config. High-effort tapi high-value.",
+      "executable": "Y (self-host PGLite, Node ada), tapi setup ribet (PGLite + MCP)",
+      "status": "active",
+      "priority": "high",
+      "adopted_into": "MEMORY.md upgrade / AKM integration"
+    },
+    {
+      "id": "D-08",
+      "title": "i-have-adhd: answer-first output format (ADHD-friendly, no buried answers)",
+      "source": "https://github.com/Ayghri/i-have-adhd",
+      "notes": "Python, 66.1k stars, MIT. Skill style: output ringkas, answer di depan, tanpa verbose preamble. Ada README.id.md (Bahasa Indonesia). Low-effort adopt: langsung jadi convention output di skill kita (cocok sama gaya terse/telegrafis user). Bisa copy pola-nya tanpa install tool-nya.",
+      "executable": "Y (skill Python, install gampang, atau copy pola ke skill kita)",
+      "status": "active",
+      "priority": "medium",
+      "adopted_into": "skill output convention / preference-style"
     }
   ],
   "planned": [
