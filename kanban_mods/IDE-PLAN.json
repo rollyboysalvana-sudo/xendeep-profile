@@ -2,9 +2,9 @@
   "generated_at": "2026-12-11T16:47:20Z",
   "purpose": "Master idea plan: satu tempat semua ide (scanned + roadmap + discovered) supaya tidak hilang. Update tiap kali diskusi menghasilkan ide baru (add ke 'discovered' dengan id D-xx).",
   "summary": {
-    "active": 11,
+    "active": 12,
     "planned": 4,
-    "discovered": 9,
+    "discovered": 10,
     "implemented": 6,
     "rejected": 2,
     "parked": 1
@@ -94,6 +94,16 @@
       "status": "implemented",
       "priority": "low",
       "adopted_into": "repaint workflow / rebuild app template"
+    },
+    {
+      "id": "D-13",
+      "title": "scientific-agent-skills (K-Dense-AI): 177 skill validasi + 100+ DB ilmiah (biologi/kimia/kedokteran)",
+      "source": "https://github.com/K-Dense-AI/scientific-agent-skills",
+      "notes": "Python, 60.3k stars, MIT, v2.72.0. 177 skill (anndata, astropy, biopython, bioservices, dsb, ds...) + 100+ DB. Standard Agent Skills. 250k scientists. Relevan untuk novel: validasi riset (skill novel-deep-audit) / botanical Nusantara (Alkemis critic) / fact-check. Install: pip / copy skills. High volume, niche (scientific).",
+      "executable": "Y (pip + copy, tapi 177 skill = pilih yang relevan saja)",
+      "status": "discovered",
+      "priority": "medium",
+      "adopted_into": "novel-deep-audit fact-check / Alkemis botanical / research pipeline"
     }
   ],
   "active": [
@@ -218,6 +228,16 @@
       "status": "active",
       "priority": "medium",
       "adopted_into": "skill output convention / preference-style"
+    },
+    {
+      "id": "D-12",
+      "title": "diagram-design (cathrynlavery): 54 diagram editoral HTML+SVG self-contained, no Mermaid-slop",
+      "source": "https://github.com/cathrynlavery/diagram-design",
+      "notes": "HTML, 81.6k stars, MIT. 1 skill (skills/diagram-design/) + prompts + scripts. Draw diagram jadi 1 file HTML+SVG brand-ready, no shadow. Cocok untuk visualisasi arsitektur tim / pipeline novel / gateway router (gantikan diagram teks). Install: npx/copy skill, works with 7 agents. High visual value, low effort. INSTALL: cloned /root/diagram-design/ + skill copied to /root/.hermes/skills/diagram-design (SKILL.md v2.6 + assets + references + scripts, 54 diagram types HTML/SVG self-contained). Style guide gate: default skin paper #f5f5f5 ink #2d3142 accent #bf4520, customizable per project via .diagram-design marker. Ready to use: buat diagram arsitektur tim, pipeline novel, gateway router, kanban ops dashboard.",
+      "executable": "Y - installed & verified",
+      "status": "implemented",
+      "priority": "high",
+      "adopted_into": "ops-dashboard / GATEWAY-ROUTER-WIKI visual / kanban-mods diagram"
     }
   ],
   "planned": [
