@@ -15,10 +15,12 @@ DUR_TOTAL="${3:-48}"
 OUT="${4:-/root/.hermes/profiles/tike/workspace/sewa_jiwa_v6c_centered.mp4}"
 
 FPS=30; W=1080; H=1920
-FONT="/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-FONT_R="/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
-[ -f "$FONT" ] || FONT=""
-[ -f "$FONT_R" ] || FONT_R=""
+# HOOK (kata kunci) = Righteous, CTA/sub = Bungee (OFL free, unik)
+FONT="/root/.hermes/profiles/tike/fonts/righteous.ttf"
+FONT_R="/root/.hermes/profiles/tike/fonts/bungee.ttf"
+FALLBACK="/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+[ -f "$FONT" ] || FONT="$FALLBACK"
+[ -f "$FONT_R" ] || FONT_R="$FALLBACK"
 
 MARGIN=108; TEXT_W=$((W - 2*MARGIN))   # 864
 WRAP=24; FS_MAX=52; FS_MIN=30
@@ -61,12 +63,13 @@ while IFS= read -r line; do
       done
       [ -n "$CUR" ] && printf '%s\n' "$CUR" >> "$TMP/h${IDX}_q.txt"
       NLINES=$(grep -c . "$TMP/h${IDX}_q.txt")
+      # HOOK lebih besar: FS_MAX 52->64 (user: font besar)
       if [ $MAXLEN -gt $WRAP ]; then
-        FS=$(( FS_MAX * WRAP / MAXLEN ))
-        [ $FS -lt $FS_MIN ] && FS=$FS_MIN
-        [ $FS -gt $FS_MAX ] && FS=$FS_MAX
+        FS=$(( 64 * WRAP / MAXLEN ))
+        [ $FS -lt 40 ] && FS=40
+        [ $FS -gt 64 ] && FS=64
       else
-        FS=$FS_MAX
+        FS=64
       fi
       echo "$FS" > "$FSF"
       echo "  h${IDX}: ${NLINES} baris, maxlen=${MAXLEN}, font=${FS}px"
@@ -76,7 +79,7 @@ done < "$HOOKS"
 
 # CTA text
 echo "SEWA JIWA" > "$TMP/cta_title.txt"
-echo "Baca gratis di xEndEep" > "$TMP/cta_sub.txt"
+echo "xEndEep" > "$TMP/cta_sub.txt"
 
 # === PASS 1: per-hook clips — blok quote VERTIKAL CENTER ===
 for i in $(seq 1 $H_COUNT); do
@@ -92,7 +95,7 @@ for i in $(seq 1 $H_COUNT); do
     -vf "scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},\
 zoompan=z='${Z}':d=1:s=${W}x${H}:fps=${FPS},\
 drawtext=fontfile='${FONT}':textfile='${QF}':fontsize=${FSZ}:fontcolor=white:\
-borderw=4:bordercolor=black@0.7:shadowcolor=black:shadowx=3:shadowy=4:\
+borderw=6:bordercolor=red:shadowcolor=black@0.6:shadowx=2:shadowy=3:\
 x=(w-text_w)/2:y=${TOP}:line_spacing=${LS}:\
 enable='between(t,0.2,${H_DUR})',\
 fade=t=in:st=0.2:d=0.4,fade=t=out:st=$((H_DUR-1)):d=0.8" \
@@ -128,12 +131,12 @@ if [ $NCLIPS -eq 1 ]; then
   ffmpeg -y -i "$TMP/c1.mp4" -c copy "$OUT" 2>/dev/null
 else
   XD=1
-  X="[0:v][1:v]xfade=transition=fadeblack:duration=${XD}:offset=$((H_DUR-1))[xf1]"
+  X="[0:v][1:v]xfade=transition=dissolve:duration=${XD}:offset=$((H_DUR-1))[xf1]"
   PREV="xf1"
   for j in $(seq 2 $((NCLIPS - 1))); do
     NEXT="xf${j}"
     OFF=$(( j * H_DUR - j ))
-    X="${X};[${PREV}][${j}:v]xfade=transition=fadeblack:duration=${XD}:offset=${OFF}[${NEXT}]"
+    X="${X};[${PREV}][${j}:v]xfade=transition=dissolve:duration=${XD}:offset=${OFF}[${NEXT}]"
     PREV="${NEXT}"
   done
   FINAL_XF="${PREV}"

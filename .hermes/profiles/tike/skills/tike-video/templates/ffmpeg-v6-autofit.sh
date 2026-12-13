@@ -76,7 +76,7 @@ done < "$HOOKS"
 
 # CTA text
 echo "SEWA JIWA" > "$TMP/cta_title.txt"
-echo "Baca gratis di xEndEep" > "$TMP/cta_sub.txt"
+echo "xEndEep" > "$TMP/cta_sub.txt"
 
 # === PASS 1: per-hook clips ===
 for i in $(seq 1 $H_COUNT); do

@@ -14,7 +14,7 @@ OUT="${4:-/root/.hermes/profiles/tike/workspace/video_$$(date +%s).mp4}"
 if [ -z "$TEXT_FILE" ] || [ ! -f "$TEXT_FILE" ]; then
   TEXT_FILE="/tmp/tike_text_$$.txt"
   echo "Sewa Jiwa — Novel dark xuanhuan Nusantara" > "$TEXT_FILE"
-  echo "Bab 1 gratis di xEndEep" >> "$TEXT_FILE"
+  echo "xEndEep" >> "$TEXT_FILE"
 fi
 
 # Ken Burns: zoom 1.0 → 1.15, 9:16 = 1080x1920

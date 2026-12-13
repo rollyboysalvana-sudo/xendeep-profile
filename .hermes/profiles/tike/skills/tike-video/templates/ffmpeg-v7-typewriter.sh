@@ -76,7 +76,7 @@ while IFS= read -r line; do
 done < "$HOOKS"
 
 echo "SEWA JIWA" > "$TMP/cta_title.txt"
-echo "Baca gratis di xEndEep" > "$TMP/cta_sub.txt"
+echo "xEndEep" > "$TMP/cta_sub.txt"
 
 # === PASS 1: per-hook typewriter clips ===
 # Strategy: build a filter chain where each char index has its own drawtext
