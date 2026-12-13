@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-11T15:09:56Z",
+  "generated_at": "2026-12-11T15:21:15Z",
   "providers": [
     {
       "provider": "kiro",
@@ -8,7 +8,7 @@
       "remaining_pct": 0.0,
       "is_exhausted": true,
       "next_reset_at": 1798761600000,
-      "predicted_exhausted_at": 1797001796734,
+      "predicted_exhausted_at": 1797002475834,
       "pre_warm": true,
       "basis": "exhausted (hard)"
     },
@@ -19,14 +19,14 @@
       "remaining_pct": 55.0,
       "is_exhausted": false,
       "next_reset_at": 1797540754000,
-      "predicted_exhausted_at": 1797107396346,
+      "predicted_exhausted_at": 1797108075446,
       "pre_warm": false,
       "basis": "extrapolated (limit~440528 tokens, rate 8260/h)"
     },
     {
       "provider": "agnes",
-      "tokens_used_24h": 62298011,
-      "usage_rate_per_hour": 2595750.5,
+      "tokens_used_24h": 63312229,
+      "usage_rate_per_hour": 2638009.5,
       "remaining_pct": null,
       "is_exhausted": false,
       "next_reset_at": null,
@@ -113,8 +113,8 @@
     },
     {
       "provider": "openrouter",
-      "tokens_used_24h": 6350072,
-      "usage_rate_per_hour": 264586.3,
+      "tokens_used_24h": 6115613,
+      "usage_rate_per_hour": 254817.2,
       "remaining_pct": 100.0,
       "is_exhausted": false,
       "next_reset_at": null,
@@ -151,6 +151,6 @@
     "pre_warm_required": [
       "kiro"
     ],
-    "now": "2026-12-11T15:09:56Z"
+    "now": "2026-12-11T15:21:15Z"
   }
 }

@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gateway Router — Phase 1+2 Architecture</title>
+<style>
+:root {
+  --paper:#0d1117; --ink:#e6edf3; --accent:#58a6ff; --ink2:#7d8590;
+  --card:#161b22; --line:#30363d; --ok:#3fb950; --warn:#d29922; --red:#f85149;
+  --purple:#bc8cff; --orange:#ffa657;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--paper);color:var(--ink);font-family:'SF Mono','Consolas',monospace;padding:28px 22px;font-size:13px}
+h1{font-size:22px;margin-bottom:4px}
+.sub{font-size:12px;color:var(--ink2);margin-bottom:24px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:14px}
+.box-label{font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--ink2);margin-bottom:10px}
+.node{border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin-bottom:8px;font-size:12px}
+.node .t{font-weight:700;font-size:13px}
+.node .d{color:var(--ink2);margin-top:3px;font-size:11px}
+.node.hl{border-color:var(--accent)}
+.node.hl .t{color:var(--accent)}
+.node.ok{border-color:var(--ok)}
+.node.ok .t{color:var(--ok)}
+.node.warn{border-color:var(--warn)}
+.node.warn .t{color:var(--warn)}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row>div{flex:1;min-width:180px}
+.flow-arrow{text-align:center;color:var(--ink2);font-size:16px;margin:4px 0}
+.tag{display:inline-block;font-size:9px;padding:2px 7px;border-radius:3px;font-weight:700;margin-left:6px}
+.tag-live{background:#1a3a2a;color:var(--ok)}
+.tag-blocked{background:#3a2a1a;color:var(--warn)}
+.tag-phase{background:#1a2a3a;color:var(--accent)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.combo{font-family:monospace;font-size:11px;padding:6px 10px;border:1px solid var(--line);border-radius:4px;margin-bottom:6px;background:#0d1117}
+.combo .name{color:var(--accent);font-weight:700}
+.combo .meta{color:var(--ink2);font-size:10px}
+hr{border:none;border-top:1px solid var(--line);margin:14px 0}
+</style>
+</head>
+<body>
+<h1>Gateway Router — Phase 1 + 2</h1>
+<div class="sub">OmniRoute localhost:20128 · 4 combo · 85 provider · quota-aware routing · prewarm fallback · 12 Des 2026</div>
+
+<!-- INPUT -->
+<div class="box">
+  <div class="box-label">Request Flow</div>
+  <div class="row">
+    <div class="node hl"><span class="t">Client Request</span><div class="d">/v1/chat/completions → model + provider</div></div>
+    <div style="display:flex;align-items:center"><span style="color:var(--ink2);font-size:20px">→</span></div>
+    <div class="node hl"><span class="t">Router</span><div class="d">Pilih combo berdasarkan quota live + model availability</div></div>
+    <div style="display:flex;align-items:center"><span style="color:var(--ink2);font-size:20px">→</span></div>
+    <div class="node ok"><span class="t">Combo Target</span><div class="d">provider/model dengan sisa kuota terbesar</div></div>
+  </div>
+</div>
+
+<!-- QUOTA AWARE (Phase 2) -->
+<div class="box">
+  <div class="box-label">Quota-Aware Routing (Phase 2) <span class="tag tag-live">LIVE</span></div>
+  <div class="grid2">
+    <div>
+      <div class="node ok"><span class="t">provider_quota_fill.py</span><div class="d">Read OmniRoute storage.sqlite → refresh quota 85 provider (0→85 idempotent)</div></div>
+      <div class="node ok"><span class="t">exhaustion_predictor.py</span><div class="d">Prediksi kapan combo exhausted. Deteksi: kiro exhausted → flag fallback</div></div>
+    </div>
+    <div>
+      <div class="node ok"><span class="t">prewarm_fallback.py</span><div class="d">Prewarm fallback chain: kiro→aihorde→freebuff→anyapi. Anti-402/429</div></div>
+      <div class="node ok"><span class="t">quota_router.py</span><div class="d">3-in-1 endpoint /api/quota-router: quota + exhaustion + prewarm status</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- COMBOS -->
+<div class="box">
+  <div class="box-label">4 Combo Aktif (OFM :18902) <span class="tag tag-live">LIVE</span></div>
+  <div class="row">
+    <div class="combo"><span class="name">combo-1</span><div class="meta">aihorde / aihubmix / freebuff · model: upstage/solar-mini4</div></div>
+    <div class="combo"><span class="name">combo-2</span><div class="meta">kiro (kiro-131072) · auto-fallback ke combo-1 saat exhausted</div></div>
+    <div class="combo"><span class="name">combo-3</span><div class="meta">anyapi / openrouter pool · model: deepseek-v4.1-flash</div></div>
+    <div class="combo"><span class="name">combo-4</span><div class="meta">local ollama cloud · cadangan offline</div></div>
+  </div>
+  <div style="font-size:11px;color:var(--ink2);margin-top:8px">Pemicu prewarm: kiro (exhausted) → aihorde → freebuff → anyapi. Cron: quota-fill 30m, predictor 2h, scan 30m, radical 1h, nightly.</div>
+</div>
+
+<!-- CRON -->
+<div class="box">
+  <div class="box-label">Cron Jobs (5) <span class="tag tag-live">LIVE</span></div>
+  <div class="grid2">
+    <div class="node ok"><span class="t">a797a1a1f16d</span><div class="d">Quota fill · setiap 2 jam · 0→85 provider</div></div>
+    <div class="node ok"><span class="t">05e357527ac7</span><div class="d">Provider quota refresh · setiap 30 menit</div></div>
+    <div class="node ok"><span class="t">950aa0304df0</span><div class="d">Exhaustion predictor · setiap 2 jam</div></div>
+    <div class="node ok"><span class="t">8caa6eef7618</span><div class="d">Nightly sync · 1x sehari · git commit + push + Telegram report</div></div>
+  </div>
+</div>
+
+<!-- PHASE ROADMAP -->
+<div class="box">
+  <div class="box-label">Roadmap</div>
+  <div class="row">
+    <div class="node ok"><span class="t">Phase 1</span><div class="d">DB quota read + 4 combo wiring</div><span class="tag" style="background:#1a3a2a;color:var(--ok)">DONE</span></div>
+    <div class="node ok"><span class="t">Phase 2</span><div class="d">Quota-aware + prewarm + predictor</div><span class="tag" style="background:#1a3a2a;color:var(--ok)">DONE</span></div>
+    <div class="node warn"><span class="t">Phase 3</span><div class="d">Auto-reorder combos (Fase3) — dynamic reorder berdasarkan live quota, bukan static priority</div><span class="tag tag-blocked">PLANNED</span></div>
+  </div>
+</div>
+
+<!-- PHASE 3 DETAIL -->
+<div class="box">
+  <div class="box-label">Phase 3 — Auto-Reorder Combos <span class="tag tag-blocked">PLANNED</span></div>
+  <div class="node warn">
+    <span class="t">Goal</span>
+    <div class="d">Combo priority berubah real-time berdasarkan sisa kuota. Saat ini: static order (kiro selalu #2). Phase 3: kalau kiro sisa 5%, auto-promote aihorde ke #1. Decision: perlu write access ke storage.sqlite (saat ini read-only) → tambah migration + write endpoint.</div>
+  </div>
+</div>
+
+<div style="font-size:11px;color:var(--ink2);margin-top:10px">
+  Data source: OmniRoute storage.sqlite (provider_connections/call_logs/combos) · Skill: provider-management-db · Wiki: /root/kanban_mods/GATEWAY-ROUTER-WIKI.md
+</div>
+</body>
+</html>

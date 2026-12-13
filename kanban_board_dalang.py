@@ -352,6 +352,127 @@ def baca_satu_part(slug, label):
     return {"slug": slug, "label": label, "isi": isi, "komentar": cm}
 
 
+VIDEO_STATE = Path("/root/novel/state/video/schedule.json")
+VIDEO_OUT_DIR = Path("/root/.hermes/profiles/tike/workspace/daily")
+VIDEO_STATUS = Path("/root/.hermes/profiles/tike/workspace/daily/status.json")
+
+
+def _video_next_hhmm():
+    """'HH:MM' dari rotasi.next (ISO 8601); '-' kalau kosong/error. Ringan: 1 file read."""
+    nexts = ""
+    try:
+        if VIDEO_STATE.exists():
+            d = json.loads(VIDEO_STATE.read_text(encoding="utf-8", errors="ignore"))
+            nexts = str((d.get("rotasi") or {}).get("next") or "")
+    except Exception:
+        pass
+    if nexts:
+        from datetime import datetime
+        try:
+            dt = datetime.fromisoformat(nexts)
+            return dt.strftime("%H:%M")
+        except Exception:
+            return nexts[:5]
+    return "-"
+
+
+def _video_render_status():
+    """Status render video: 'running'/'idle' dari status.json (di-write pipeline tike)."""
+    try:
+        if VIDEO_STATUS.exists():
+            d = json.loads(VIDEO_STATUS.read_text(encoding="utf-8", errors="ignore"))
+            return str(d.get("status") or "idle")
+    except Exception:
+        pass
+    try:
+        if VIDEO_STATE.exists():
+            d = json.loads(VIDEO_STATE.read_text(encoding="utf-8", errors="ignore"))
+            return str((d.get("render") or {}).get("status") or "idle")
+    except Exception:
+        pass
+    return "idle"
+
+
+def baca_video_schedule():
+    """Data utk panel 'Video Schedule' (Sistem grup). On-the-fly (pola baca_review):
+    (1) kartu 'Sedang di-render' = status + path output 3 platform,
+    (2) jadwal harian = next video + rotasi quote pool,
+    (3) riwayat = daftar video yg sudah dibuat (tanggal, 3 platform, size, TG send)."""
+    import time as _t
+    out = {
+        "render_status": "idle",
+        "outputs": {"tiktok": None, "shorts": None, "reels": None},
+        "next": None, "pool": None, "index": None,
+        "riwayat": [],
+        "ts": int(_t.time()),
+    }
+    if not VIDEO_STATE.exists():
+        out["render_status"] = _video_render_status()
+        return out
+    try:
+        d = json.loads(VIDEO_STATE.read_text(encoding="utf-8", errors="ignore"))
+    except Exception:
+        out["render_status"] = _video_render_status()
+        return out
+    # (1) render status
+    out["render_status"] = _video_render_status()
+    # (2) jadwal harian
+    rotasi = d.get("rotasi") or {}
+    out["next"] = rotasi.get("next")
+    out["pool"] = rotasi.get("pool")
+    out["index"] = rotasi.get("index")
+    # (3) riwayat
+    riwayat = d.get("riwayat") or []
+    out["riwayat"] = riwayat
+    # output 3 platform: running -> next-date dir; idle -> riwayat terakhir
+    src = None
+    if out["render_status"] == "running" and out["next"]:
+        try:
+            from datetime import datetime
+            day = datetime.fromisoformat(out["next"]).strftime("%Y-%m-%d")
+        except Exception:
+            day = str(out["next"])[:10]
+        src = {"tiktok": str(VIDEO_OUT_DIR / day / "tiktok.mp4"),
+               "shorts": str(VIDEO_OUT_DIR / day / "shorts.mp4"),
+               "reels": str(VIDEO_OUT_DIR / day / "reels.mp4")}
+    elif riwayat:
+        src = riwayat[-1].get("files") or {}
+    if src:
+        for k in ("tiktok", "shorts", "reels"):
+            p = src.get(k)
+            if p:
+                out["outputs"][k] = p
+    return out
+
+
+def baca_info_header():
+    """Satu fetch server-side utk info-bar header. Ringan (1 read state file + DB
+    count), TANPA probe HTTP berat — biar header selalu cepat di-update."""
+    import time as _t
+    now = int(_t.time())
+    n_bab = 0
+    try:
+        con = sqlite3.connect(str(DB))
+        try:
+            n_bab = con.execute(
+                "SELECT COUNT(*) FROM task_meta WHERE project='novel'"
+            ).fetchone()[0]
+        except sqlite3.OperationalError:
+            n_bab = 0
+        con.close()
+    except Exception:
+        n_bab = 0
+    return {
+        "now_hhmm": _t.strftime("%H:%M"),
+        "ts": now,
+        "novel_bab_aktif": n_bab,
+        "video_next_hhmm": _video_next_hhmm(),
+        "video_render_status": _video_render_status(),
+    }
+
+
+
+
 def baca_monitoring():
     """Data untuk tab Monitoring: provider health, model per provider, user stats, rekomendasi."""
     import subprocess, json, time
@@ -1113,6 +1234,32 @@ h1 span {{ color:var(--brand); }}
 #view-ide .ide-refs .ref-item a {{ color:var(--blue, #58a6ff); text-decoration:none; }}
 #view-ide .ide-refs .ref-item a:hover {{ text-decoration:underline; }}
 #view-ide .badge-ok {{ background:rgba(58,136,136,.2); color:#3a8; padding:2px 8px; border-radius:10px; font-size:10.5px; font-weight:700; }}
+/* === view video: jadwal video harian + riwayat + status render === */
+#view-video {{ padding:14px 18px; }}
+#view-video .vid-wrap {{ max-width:1100px; margin:0 auto; display:flex; flex-direction:column; gap:14px; }}
+#view-video .vid-grid {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px; }}
+#view-video .vid-card {{ background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:14px; }}
+#view-video .vid-card h3 {{ font-size:12px; color:var(--brand); margin:0 0 10px; text-transform:uppercase; letter-spacing:.05em; }}
+#view-video .vid-kv {{ display:flex; justify-content:space-between; font-size:12.5px; padding:5px 0; border-bottom:1px dashed var(--border); }}
+#view-video .vid-kv:last-child {{ border-bottom:none; }}
+#view-video .vid-kv .k {{ color:var(--text-muted); }}
+#view-video .vid-kv .v {{ font-weight:600; color:var(--text); }}
+#view-video .vid-badge {{ display:inline-block; font-size:10.5px; padding:2px 8px; border-radius:10px; font-weight:700; }}
+#view-video .vid-badge.run {{ background:rgba(255,180,0,.2); color:#fb0; }}
+#view-video .vid-badge.idle {{ background:rgba(100,100,100,.2); color:var(--text-muted); }}
+#view-video .vid-riwayat {{ display:flex; flex-direction:column; gap:8px; max-height:55vh; overflow:auto; }}
+#view-video .vid-row {{ background:var(--surface-2); border:1px solid var(--border); border-radius:10px; padding:10px 12px; }}
+#view-video .vid-row .d {{ font-size:12.5px; font-weight:700; color:var(--brand); }}
+#view-video .vid-row .p {{ display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; font-size:11px; }}
+#view-video .vid-row .p span {{ background:var(--surface); border:1px solid var(--border); border-radius:6px; padding:2px 7px; color:var(--text-muted); }}
+#view-video .vid-row .meta {{ font-size:10.5px; color:var(--text-muted); margin-top:6px; }}
+#view-video .vid-cta {{ background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:12px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }}
+#view-video .vid-cta button {{ background:var(--brand); color:#fff; border:none; border-radius:8px; padding:8px 14px; font-size:12px; font-weight:700; cursor:pointer; }}
+#view-video .vid-cta .hint {{ font-size:11px; color:var(--text-muted); }}
+#view-video .vid-path {{ font-size:11px; color:var(--text-muted); word-break:break-all; margin-top:6px; font-family:monospace; }}
+#view-video .hint {{ font-size:11px; color:var(--text-muted); }}
+@media (max-width:700px) {{ #view-video .vid-grid {{ grid-template-columns:1fr; }} }}
+
 .novel-grid {{ display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:12px; margin-bottom:14px; }}
 .novel-card {{ background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:12px;
   cursor:pointer; transition:border-color .12s,transform .12s; }}
@@ -1269,6 +1416,7 @@ button:hover {{ background:var(--brand-100); border-color:var(--brand-200); colo
       <button class="tab provmgmt" data-proj="provmgmt">⚙️ Providers</button>
       <button class="tab ptb" data-proj="ptb">🚦 PTB</button>
       <button class="tab control" data-proj="control">⚡ Control</button>
+      <button class="tab video" data-proj="video">🎬 Video</button>
     </div>
   </div>
   <div class="legend">
@@ -1276,6 +1424,13 @@ button:hover {{ background:var(--brand-100); border-color:var(--brand-200); colo
     <span>claim atomik</span>
     <span>WIP limit</span>
     <span>audit task_events</span>
+  </div>
+  <div id="info-bar" style="flex:1;min-width:220px;display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:11.5px;color:var(--text-muted);padding:0 4px">
+    <span id="ib-update">update —</span>
+    <span id="ib-novel">novel —</span>
+    <span id="ib-video">video harian —</span>
+    <span id="ib-render">render: idle</span>
+    <span style="margin-left:auto;font-size:10.5px;color:var(--brand)">↻ auto 5m</span>
   </div>
   <button onclick="muat()" style="margin-left:auto">Muat ulang</button>
 </header>
@@ -1290,6 +1445,7 @@ button:hover {{ background:var(--brand-100); border-color:var(--brand-200); colo
 <div id="view-ptb" style="display:none"></div>
 <div id="view-control" style="display:none"></div>
 <div id="view-schedule" style="display:none"></div>
+<div id="view-video" style="display:none"></div>
 <script>
 // Modul tab opsional: di-load terpisah, update file = reload, tidak ganggu app utama
 document.write('<script src="/mods/provmgmt.js">' + '</' + 'script>');
@@ -1504,145 +1660,24 @@ function bacaHash() {{
 // satu pintu buat nge-mount/unmount view sesuai projAktif
 // (dipakai klik tab + bacaHash) — biar konsislen, gak ada reset ke kanban
 function terapkanView() {{
+  const views = {{ 'baca':['novel','draft','review'], 'ide':['ide'], 'monitor':['monitor'],
+    'provmgmt':['provmgmt'], 'ptb':['ptb'], 'control':['control'], 'jadwal':['schedule'], 'video':['video'] }};
+  const all = ['novel','draft','review','ide','monitor','provmgmt','ptb','control','schedule','video'];
+  const active = views[projAktif] || [];
   const papan = document.getElementById('papan');
-  const vn = document.getElementById('view-novel');
-  const vd = document.getElementById('view-draft');
-  const vr = document.getElementById('view-review');
-  const vi = document.getElementById('view-ide');
-  const vm = document.getElementById('view-monitor');
-  const vpm = document.getElementById('view-provmgmt');
-  const vptb = document.getElementById('view-ptb');
-  const vc = document.getElementById('view-control');
-  const vs = document.getElementById('view-schedule');
-  if (projAktif === 'baca') {{
-    papan.style.display = 'none';
-    vn.style.display = '';
-    vd.style.display = '';
-    vr.style.display = '';
-    vi.style.display = 'none';
-    vm.style.display = 'none';
-    vpm.style.display = 'none';
-    vptb.style.display = 'none';
-    vc.style.display = 'none';
-    vs.style.display = 'none';
-    stopMonitorRefresh();
-    stopPMRefresh();
-    stopControlRefresh();
-    muatNovel();
-    muatDraft();
-    muatReview();
-  }} else if (projAktif === 'ide') {{
-    papan.style.display = 'none';
-    vn.style.display = 'none';
-    vd.style.display = 'none';
-    vr.style.display = 'none';
-    vi.style.display = '';
-    vm.style.display = 'none';
-    vpm.style.display = 'none';
-    vptb.style.display = 'none';
-    vc.style.display = 'none';
-    vs.style.display = 'none';
-    stopMonitorRefresh();
-    stopPMRefresh();
-    stopControlRefresh();
-    stopScheduleRefresh();
-    muatIde();
-  }} else if (projAktif === 'monitor') {{
-    papan.style.display = 'none';
-    vn.style.display = 'none';
-    vd.style.display = 'none';
-    vr.style.display = 'none';
-    vi.style.display = 'none';
-    vm.style.display = '';
-    vpm.style.display = 'none';
-    vptb.style.display = 'none';
-    vc.style.display = 'none';
-    vs.style.display = 'none';
-    stopPMRefresh();
-    stopControlRefresh();
-    stopScheduleRefresh();
-    startMonitorRefresh();
-  }} else if (projAktif === 'provmgmt') {{
-    papan.style.display = 'none';
-    vn.style.display = 'none';
-    vd.style.display = 'none';
-    vr.style.display = 'none';
-    vi.style.display = 'none';
-    vm.style.display = 'none';
-    vpm.style.display = '';
-    vptb.style.display = 'none';
-    vc.style.display = 'none';
-    vs.style.display = 'none';
-    stopMonitorRefresh();
-    stopControlRefresh();
-    stopScheduleRefresh();
-    startPMRefresh();
-  }} else if (projAktif === 'ptb') {{
-    papan.style.display = 'none';
-    vn.style.display = 'none';
-    vd.style.display = 'none';
-    vr.style.display = 'none';
-    vi.style.display = 'none';
-    vm.style.display = 'none';
-    vpm.style.display = 'none';
-    vptb.style.display = '';
-    vc.style.display = 'none';
-    vs.style.display = 'none';
-    stopMonitorRefresh();
-    stopPMRefresh();
-    stopControlRefresh();
-    stopScheduleRefresh();
-    startPTBRefresh();
-  }} else if (projAktif === 'control') {{
-    papan.style.display = 'none';
-    vn.style.display = 'none';
-    vd.style.display = 'none';
-    vr.style.display = 'none';
-    vi.style.display = 'none';
-    vm.style.display = 'none';
-    vpm.style.display = 'none';
-    vptb.style.display = 'none';
-    vc.style.display = '';
-    vs.style.display = 'none';
-    stopMonitorRefresh();
-    stopPMRefresh();
-    startControlRefresh();
-    stopScheduleRefresh();
-  }} else if (projAktif === 'jadwal') {{
-    papan.style.display = 'none';
-    vn.style.display = 'none';
-    vd.style.display = 'none';
-    vr.style.display = 'none';
-    vi.style.display = 'none';
-    vm.style.display = 'none';
-    vpm.style.display = 'none';
-    vptb.style.display = 'none';
-    vc.style.display = 'none';
-    vs.style.display = '';
-    stopMonitorRefresh();
-    stopPMRefresh();
-    stopControlRefresh();
-    startScheduleRefresh();
-  }} else {{
-    papan.style.display = '';
-    vn.style.display = 'none';
-    vd.style.display = 'none';
-    vr.style.display = 'none';
-    vi.style.display = 'none';
-    vm.style.display = 'none';
-    vpm.style.display = 'none';
-    vptb.style.display = 'none';
-    vc.style.display = 'none';
-    vs.style.display = 'none';
-    stopMonitorRefresh();
-    stopPMRefresh();
-    stopControlRefresh();
-    stopScheduleRefresh();
-    gambar();
-  }}
-}}
-
-document.querySelectorAll('#tabs .tab').forEach(b => {{
+  all.forEach(function(n){{ const el=document.getElementById('view-'+n); if(el) el.style.display = active.indexOf(n)>=0 ? '' : 'none'; }});
+  papan.style.display = active.length ? 'none' : '';
+  stopMonitorRefresh(); stopPMRefresh(); stopControlRefresh(); stopPTBRefresh(); stopScheduleRefresh(); stopVideoRefresh();
+  if (projAktif === 'baca') {{ muatNovel(); muatDraft(); muatReview(); }}
+  else if (projAktif === 'ide') muatIde();
+  else if (projAktif === 'monitor') startMonitorRefresh();
+  else if (projAktif === 'provmgmt') startPMRefresh();
+  else if (projAktif === 'ptb') startPTBRefresh();
+  else if (projAktif === 'control') startControlRefresh();
+  else if (projAktif === 'jadwal') startScheduleRefresh();
+  else if (projAktif === 'video') startVideoRefresh();
+  else gambar();
+}}document.querySelectorAll('#tabs .tab').forEach(b => {{
   b.addEventListener('click', () => {{
     projAktif = b.dataset.proj;
     document.querySelectorAll('#tabs .tab').forEach(x => x.classList.toggle('active', x === b));
@@ -2113,6 +2148,73 @@ function stopPTBRefresh() {{
   if (m && m.stop) m.stop();
 }}
 
+
+// === Video Schedule panel: muat + refresh 30dtk ===
+let VID = {{}};
+let vidInterval = null;
+async function muatVideo() {{
+  try {{
+    const r = await fetch('/api/video-schedule');
+    VID = await r.json();
+    renderVideoPanel();
+  }} catch (e) {{
+    document.getElementById('view-video').innerHTML = '<div class="hint">gagal muat video-schedule: ' + esc(String(e)) + '</div>';
+  }}
+}}
+function startVideoRefresh() {{ stopVideoRefresh(); muatVideo(); vidInterval = setInterval(muatVideo, 30000); }}
+function stopVideoRefresh() {{ if (vidInterval) {{ clearInterval(vidInterval); vidInterval = null; }} }}
+function renderVideoPanel() {{
+  const v = document.getElementById('view-video');
+  const d = VID || {{}};
+  let next = '—';
+  if (d.next) {{ try {{ next = new Date(d.next).toLocaleString('id',{{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'short'}}); }} catch(e){{ next = String(d.next).slice(0,16); }} }}
+  let h = '<div class="vid-wrap">';
+  h += '<div class="vid-cta"><button onclick="muatVideo()">↻ Refresh</button><span class="hint">State /root/novel/state/video/schedule.json · auto 30dtk · KPI info-bar di header</span></div>';
+  h += '<div class="vid-grid">';
+  const run = d.render_status === 'running';
+  h += '<div class="vid-card"><h3>Sedang di-render</h3>'
+    + '<div class="vid-kv"><span class="k">Status</span><span class="vid-badge '+(run?'run':'idle')+'">'+(run?'RUNNING':'idle')+'</span></div></div>';
+  h += '<div class="vid-card"><h3>Jadwal harian</h3>'
+    + '<div class="vid-kv"><span class="k">Next video</span><span class="v">'+esc(next)+'</span></div>'
+    + '<div class="vid-kv"><span class="k">Quote pool</span><span class="v">'+esc(d.pool||'—')+' (idx '+(d.index||0)+')</span></div></div>';
+  h += '<div class="vid-card"><h3>Output terakhir</h3>';
+  ['tiktok','shorts','reels'].forEach(function(pl){{
+    const op=(d.outputs&&d.outputs[pl]);
+    h += '<div class="vid-kv"><span class="k">'+pl+'</span><span class="v">'+(op?'✓':'—')+'</span></div>';
+    if(op) h += '<div class="vid-path">'+esc(op)+'</div>';
+  }});
+  h += '</div></div>';
+  h += '<div class="vid-card"><h3>Riwayat video harian</h3><div class="vid-riwayat">';
+  const ri=(d.riwayat||[]);
+  if(!ri.length) h += '<div class="hint">belum ada riwayat</div>';
+  ri.slice().reverse().forEach(function(r){{
+    h += '<div class="vid-row"><div class="d">'+esc(r.tanggal||'')+'</div>'
+       + '<div class="p"><span>tiktok</span><span>shorts</span><span>reels</span></div>'
+       + '<div class="meta">size '+(r.size_mb!=null?r.size_mb+'MB':'—')
+       + ' · TG '+(r.tg_sent?'<b style="color:var(--ok)">terkirim</b>':'<b style="color:var(--warn)">belum</b>')
+       + (r.font?' · '+esc(r.font):'')+'</div></div>';
+  }});
+  h += '</div></div></div>';
+  v.innerHTML = h;
+}}
+// === info-bar header + auto-refresh global 5 menit ===
+let lastUpdated=null;
+async function muatInfoBar() {{
+  try {{
+    const r=await fetch('/api/info-header');
+    const d=await r.json();
+    lastUpdated=new Date();
+    const set=(id,val)=>{{ const e=document.getElementById(id); if(e)e.innerHTML=val; }};
+    set('ib-update','update <b style="color:var(--text)">'+lastUpdated.toLocaleTimeString('id',{{hour:'2-digit',minute:'2-digit'}})+'</b>');
+    set('ib-novel','novel <b style="color:var(--text)">'+(d.novel_bab_aktif!=null?d.novel_bab_aktif:'—')+' bab</b>');
+    set('ib-video','video <b style="color:var(--text)">'+esc(d.video_next_hhmm||'—')+'</b>');
+    const run=(d.video_render_status==='running');
+    set('ib-render','render <b style="color:'+(run?'#fb0':'var(--ok)')+'">'+(run?'running':'idle')+'</b>');
+  }} catch(e){{}}
+}}
+function startAutoRefresh() {{ stopAutoRefresh(); muatInfoBar(); window._autoRefresh=setInterval(muatInfoBar,300000); }}
+function stopAutoRefresh() {{ if(window._autoRefresh){{ clearInterval(window._autoRefresh); window._autoRefresh=null; }} }}
+
 // === init: restore dari hash (refresh gak reset) ===
 if (location.hash) {{
   bacaHash();   // baca #baca/<novel>?part=  atau  #proj/<x>
@@ -2120,6 +2222,8 @@ if (location.hash) {{
   gambar();     // default: tab "Semua"
 }}
 muat();
+startAutoRefresh();
+muatVideo();
 </script>
 </body></html>
 """
@@ -2175,6 +2279,12 @@ def serve(port=PORT):
                     self.send_error(400)
             elif path == "/api/review":
                 self._json(baca_review())
+            elif path == "/api/video-schedule":
+                # Panel Video Schedule (Sistem grup): rotasi + riwayat + status render
+                self._json(baca_video_schedule())
+            elif path == "/api/info-header":
+                # Info-bar header: 1 fetch ringan (novel bab aktif + video next + render status)
+                self._json(baca_info_header())
             elif path.startswith("/api/review/"):
                 rid = urllib.parse.unquote(path[len("/api/review/"):])
                 if rid and ".." not in rid:

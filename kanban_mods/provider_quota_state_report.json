@@ -1,18 +1,18 @@
 {
-  "generated_at": "2026-12-11T15:08:13Z",
+  "generated_at": "2026-12-11T15:21:15Z",
   "window_hours": 24,
-  "upserted": 84,
-  "provider_quota_state_rows": 84,
+  "upserted": 85,
+  "provider_quota_state_rows": 85,
   "entries": [
     {
       "provider": "agnes",
       "model": "agnes-3.0-flash",
       "connection_id": "701640f5-5a7...",
-      "calls_24h": 350,
-      "ok": 329,
-      "err": 21,
-      "error_rate": 0.06,
-      "tokens_total_24h": 24999367
+      "calls_24h": 362,
+      "ok": 340,
+      "err": 22,
+      "error_rate": 0.0608,
+      "tokens_total_24h": 26879404
     },
     {
       "provider": "agnes",
@@ -28,31 +28,31 @@
       "provider": "agnes",
       "model": "agnes-2.5-flash",
       "connection_id": "387c675f-061...",
-      "calls_24h": 43,
-      "ok": 43,
+      "calls_24h": 39,
+      "ok": 39,
       "err": 0,
       "error_rate": 0.0,
-      "tokens_total_24h": 11022300
+      "tokens_total_24h": 10001609
     },
     {
       "provider": "openrouter",
       "model": "nvidia/nemotron-3.5-super-vl:free",
       "connection_id": "db2743d5-96c...",
-      "calls_24h": 18,
-      "ok": 18,
+      "calls_24h": 17,
+      "ok": 17,
       "err": 0,
       "error_rate": 0.0,
-      "tokens_total_24h": 4199593
+      "tokens_total_24h": 3965169
     },
     {
       "provider": "agnes",
       "model": "agnes-2.5-flash",
       "connection_id": "701640f5-5a7...",
-      "calls_24h": 117,
-      "ok": 112,
+      "calls_24h": 122,
+      "ok": 117,
       "err": 5,
-      "error_rate": 0.0427,
-      "tokens_total_24h": 2495274
+      "error_rate": 0.041,
+      "tokens_total_24h": 2650146
     },
     {
       "provider": "openrouter",
@@ -88,10 +88,10 @@
       "provider": "openrouter",
       "model": "recursive/flint-v1.1:free",
       "connection_id": "db2743d5-96c...",
-      "calls_24h": 2,
-      "ok": 2,
-      "err": 0,
-      "error_rate": 0.0,
+      "calls_24h": 4,
+      "ok": 3,
+      "err": 1,
+      "error_rate": 0.25,
       "tokens_total_24h": 260093
     },
     {
@@ -148,10 +148,10 @@
       "provider": "cloudflare-playground",
       "model": "deepseek-ai/deepseek-r1-distill-qwen-32b",
       "connection_id": "noauth...",
-      "calls_24h": 10,
+      "calls_24h": 8,
       "ok": 1,
-      "err": 9,
-      "error_rate": 0.9,
+      "err": 7,
+      "error_rate": 0.875,
       "tokens_total_24h": 56790
     },
     {
@@ -168,10 +168,10 @@
       "provider": "openrouter",
       "model": "~recursive/flint-latest:free",
       "connection_id": "db2743d5-96c...",
-      "calls_24h": 28,
+      "calls_24h": 27,
       "ok": 3,
-      "err": 25,
-      "error_rate": 0.8929,
+      "err": 24,
+      "error_rate": 0.8889,
       "tokens_total_24h": 2711
     },
     {
@@ -198,11 +198,11 @@
       "provider": "openrouter",
       "model": "deepseek/deepseek-v4.1-flash",
       "connection_id": "2adb109a-594...",
-      "calls_24h": 41,
-      "ok": 39,
+      "calls_24h": 40,
+      "ok": 38,
       "err": 2,
-      "error_rate": 0.0488,
-      "tokens_total_24h": 1252
+      "error_rate": 0.05,
+      "tokens_total_24h": 1217
     },
     {
       "provider": "openrouter",
@@ -238,9 +238,9 @@
       "provider": "cohere",
       "model": "command-a-03-2025",
       "connection_id": "30dcc0d5-4ac...",
-      "calls_24h": 3,
+      "calls_24h": 2,
       "ok": 0,
-      "err": 3,
+      "err": 2,
       "error_rate": 1.0,
       "tokens_total_24h": 0
     },
@@ -258,9 +258,9 @@
       "provider": "cohere",
       "model": "command-a-vision-07-2025",
       "connection_id": "30dcc0d5-4ac...",
-      "calls_24h": 8,
+      "calls_24h": 7,
       "ok": 0,
-      "err": 8,
+      "err": 7,
       "error_rate": 1.0,
       "tokens_total_24h": 0
     },
@@ -278,9 +278,9 @@
       "provider": "cohere",
       "model": "command-r-plus-08-2024",
       "connection_id": "30dcc0d5-4ac...",
-      "calls_24h": 5,
+      "calls_24h": 6,
       "ok": 0,
-      "err": 5,
+      "err": 6,
       "error_rate": 1.0,
       "tokens_total_24h": 0
     },
@@ -318,9 +318,9 @@
       "provider": "agnes",
       "model": "agnes-2.0-flash",
       "connection_id": "387c675f-061...",
-      "calls_24h": 136,
+      "calls_24h": 125,
       "ok": 0,
-      "err": 136,
+      "err": 125,
       "error_rate": 1.0,
       "tokens_total_24h": 0
     },
@@ -338,9 +338,9 @@
       "provider": "minimax-code",
       "model": "connection-test",
       "connection_id": "3cfe9211-590...",
-      "calls_24h": 32,
+      "calls_24h": 31,
       "ok": 0,
-      "err": 32,
+      "err": 31,
       "error_rate": 1.0,
       "tokens_total_24h": 0
     },
@@ -348,9 +348,9 @@
       "provider": "kiro",
       "model": "connection-test",
       "connection_id": "4faf4155-69c...",
-      "calls_24h": 32,
+      "calls_24h": 31,
       "ok": 0,
-      "err": 32,
+      "err": 31,
       "error_rate": 1.0,
       "tokens_total_24h": 0
     },
@@ -438,9 +438,9 @@
       "provider": "agnes",
       "model": "agnes-2.0-flash",
       "connection_id": "701640f5-5a7...",
-      "calls_24h": 294,
+      "calls_24h": 297,
       "ok": 0,
-      "err": 294,
+      "err": 297,
       "error_rate": 1.0,
       "tokens_total_24h": 0
     },
@@ -522,6 +522,16 @@
       "ok": 33,
       "err": 0,
       "error_rate": 0.0,
+      "tokens_total_24h": 0
+    },
+    {
+      "provider": "openrouter",
+      "model": "google/gemini-3-pro-image",
+      "connection_id": "db2743d5-96c...",
+      "calls_24h": 1,
+      "ok": 0,
+      "err": 1,
+      "error_rate": 1.0,
       "tokens_total_24h": 0
     },
     {
@@ -778,9 +788,9 @@
       "provider": "cloudflare-playground",
       "model": "openai/gpt-oss-120b",
       "connection_id": "noauth...",
-      "calls_24h": 37,
+      "calls_24h": 35,
       "ok": 0,
-      "err": 37,
+      "err": 35,
       "error_rate": 1.0,
       "tokens_total_24h": 0
     },
@@ -788,9 +798,9 @@
       "provider": "cloudflare-playground",
       "model": "openai/gpt-oss-20b",
       "connection_id": "noauth...",
-      "calls_24h": 39,
+      "calls_24h": 36,
       "ok": 0,
-      "err": 39,
+      "err": 36,
       "error_rate": 1.0,
       "tokens_total_24h": 0
     },
@@ -828,9 +838,9 @@
       "provider": "uncloseai",
       "model": "turboderp/Qwen3.8-27B-exl3",
       "connection_id": "noauth...",
-      "calls_24h": 3,
+      "calls_24h": 2,
       "ok": 0,
-      "err": 3,
+      "err": 2,
       "error_rate": 1.0,
       "tokens_total_24h": 0
     },

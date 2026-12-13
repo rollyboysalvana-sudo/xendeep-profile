@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-11T14:50:08Z",
+  "generated_at": "2026-12-11T14:58:36Z",
   "providers": [
     {
       "provider": "aihorde",
@@ -102,43 +102,43 @@
     {
       "provider": "agnes",
       "active": true,
-      "route_score": 86.4,
+      "route_score": 86.7,
       "status": "route",
       "quota_remaining_pct": null,
       "quota_exhausted": false,
       "quota_reset_at": null,
-      "error_rate_24h": 0.452,
-      "calls_24h": 1261,
+      "error_rate_24h": 0.4441,
+      "calls_24h": 1342,
       "backoff_level": 0,
-      "avg_latency_ms": 9703,
+      "avg_latency_ms": 9372,
       "rank": 8
     },
     {
       "provider": "openrouter",
       "active": true,
-      "route_score": 86.1,
+      "route_score": 86.0,
       "status": "route",
       "quota_remaining_pct": 100.0,
       "quota_exhausted": false,
       "quota_reset_at": "2026-12-02T00:00:00.000Z",
-      "error_rate_24h": 0.4648,
-      "calls_24h": 256,
+      "error_rate_24h": 0.4669,
+      "calls_24h": 257,
       "backoff_level": 0,
-      "avg_latency_ms": 8846,
+      "avg_latency_ms": 8821,
       "rank": 9
     },
     {
       "provider": "cohere",
       "active": true,
-      "route_score": 83.8,
+      "route_score": 83.6,
       "status": "route",
       "quota_remaining_pct": null,
       "quota_exhausted": false,
       "quota_reset_at": null,
-      "error_rate_24h": 0.5417,
-      "calls_24h": 72,
+      "error_rate_24h": 0.5479,
+      "calls_24h": 73,
       "backoff_level": 0,
-      "avg_latency_ms": 2965,
+      "avg_latency_ms": 2943,
       "rank": 10
     },
     {

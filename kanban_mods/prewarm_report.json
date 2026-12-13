@@ -1,11 +1,11 @@
 {
-  "generated_at": "2026-12-11T15:11:03Z",
+  "generated_at": "2026-12-11T15:21:16Z",
   "pre_warm_count": 1,
   "recommendations": [
     {
       "provider": "kiro",
       "reason": "exhausted",
-      "predicted_exhausted_at": 1797001796734,
+      "predicted_exhausted_at": 1797002475834,
       "recommended_fallbacks": [
         "aihorde",
         "freebuff",

@@ -1,0 +1,51 @@
+/* /mods/schedule.css — Panel Jadwal Novel */
+#view-schedule { padding: 16px 20px; }
+.sched-header { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.sched-header h2 { font-size: 18px; margin: 0; }
+.sched-refresh { font-size: 12px; color: #888; margin-left: auto; }
+
+/* Ringkasan per-novel */
+.sched-summary { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-bottom: 20px; }
+.sched-card { border: 1px solid #2a2a2a; border-radius: 8px; padding: 12px; background: #161616; cursor: pointer; transition: border-color .15s; }
+.sched-card:hover { border-color: #555; }
+.sched-card.active { border-color: #4a9eff; }
+.sched-card .novel-title { font-weight: 600; font-size: 14px; margin-bottom: 4px; }
+.sched-card .novel-status { font-size: 11px; color: #888; margin-bottom: 8px; }
+.sched-card .progress-bar { height: 6px; background: #2a2a2a; border-radius: 3px; overflow: hidden; }
+.sched-card .progress-fill { height: 100%; background: #4a9eff; transition: width .3s; }
+.sched-card .progress-label { font-size: 10px; color: #aaa; margin-top: 4px; }
+
+/* Tabel jadwal */
+.sched-detail { border: 1px solid #2a2a2a; border-radius: 8px; overflow: hidden; background: #1a1a1a; }
+.sched-detail .track-title { padding: 10px 14px; font-size: 13px; font-weight: 600; background: #222; border-bottom: 1px solid #2a2a2a; }
+.sched-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.sched-table th { text-align: left; padding: 8px 10px; color: #888; font-weight: 500; border-bottom: 1px solid #2a2a2a; }
+.sched-table td { padding: 8px 10px; border-bottom: 1px solid #1f1f1f; vertical-align: top; }
+.sched-table tr:last-child td { border-bottom: none; }
+.sched-table .tahap-name { font-weight: 500; }
+.sched-table .owner-tag { display: inline-block; background: #2a2a4a; color: #8888ff; padding: 1px 6px; border-radius: 3px; font-size: 10px; }
+.sched-table .time-label { color: #aaa; font-size: 11px; }
+.sched-table .progress-cell { display: flex; align-items: center; gap: 8px; min-width: 120px; }
+.sched-progress-bar { flex: 1; height: 5px; background: #2a2a2a; border-radius: 3px; overflow: hidden; }
+.sched-progress-fill { height: 100%; background: #4a9eff; }
+.sched-progress-fill.done { background: #4a4; }
+.sched-progress-fill.partial { background: #aa4a4a; }
+.sched-pct { font-size: 11px; color: #aaa; min-width: 32px; text-align: right; }
+
+/* Tombol aksi */
+.sched-actions { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+.sched-btn { padding: 6px 14px; border: 1px solid #333; border-radius: 6px; background: #222; color: #ddd; font-size: 12px; cursor: pointer; }
+.sched-btn:hover { background: #2a2a2a; border-color: #555; }
+.sched-btn.primary { background: #2a5a9a; border-color: #3a6aaa; }
+.sched-btn.primary:hover { background: #3a6aaa; }
+
+/* Empty state */
+.sched-empty { text-align: center; padding: 40px; color: #666; font-size: 14px; }
+
+/* Mapping peran kerja */
+.role-mapping { margin-top: 24px; border: 1px solid #2a2a2a; border-radius: 8px; background: #161616; }
+.role-mapping .role-title { padding: 10px 14px; font-size: 13px; font-weight: 600; background: #222; border-bottom: 1px solid #2a2a2a; }
+.role-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 0; }
+.role-cell { padding: 10px 14px; border-right: 1px solid #2a2a2a; border-bottom: 1px solid #2a2a2a; }
+.role-cell .role-name { font-weight: 600; font-size: 12px; margin-bottom: 4px; }
+.role-cell .role-desc { font-size: 11px; color: #888; line-height: 1.4; }
