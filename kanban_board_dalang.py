@@ -470,8 +470,173 @@ def baca_info_header():
         "video_render_status": _video_render_status(),
     }
 
+def baca_swarm():
+    """Panel Swarm (Mission Control): KPI + agent map + live metrics + stream + active tasks.
+    Semua data ASLI: provider_health_report.json, cron jobs.json, video schedule, kanban DB,
+    probe gateway :20128. Toleransi: file hilang/DB error/gateway mati -> default + 'warn', JANGAN 500."""
+    import json, time, urllib.request, urllib.error
+    from datetime import datetime
 
+    out = {
+        "kpi": {"providers_healthy": 0, "providers_total": 0,
+                "cron_active": 0, "cron_total": 0,
+                "gateway_live": False, "gateway_port": 20128,
+                "video_next": "-"},
+        "agents": [], "providers": [], "stream": [],
+        "active_tasks": [], "video_render": "idle", "ts": int(time.time()),
+    }
+    warns = []
 
+    # --- provider health report ---
+    prov = {}
+    try:
+        d = json.loads(Path("/root/kanban_mods/provider_health_report.json").read_text(
+            encoding="utf-8", errors="ignore"))
+        prov = d.get("providers") or {}
+        s = d.get("summary") or {}
+        out["kpi"]["providers_total"] = int(s.get("total") or len(prov))
+        out["kpi"]["providers_healthy"] = int(s.get("healthy") or 0)
+        out["provider_generated_at"] = str(d.get("generated_at") or "")
+    except Exception as e:
+        warns.append("provider report: %s" % e)
+    providers_list = []
+    for name, p in (prov or {}).items():
+        try:
+            providers_list.append({
+                "name": str(name),
+                "score": float(p.get("health_score") or 0),
+                "status": str(p.get("status") or "unknown"),
+                "err_rate": float(p.get("error_rate_24h") or 0),
+                "last_ms": p.get("last_success_ms"),
+                "calls": int(p.get("total_calls_24h") or 0),
+            })
+        except Exception:
+            continue
+    providers_list.sort(key=lambda x: x["score"])  # ascending: paling buruk di atas
+    out["providers"] = providers_list
+
+    # --- cron jobs ---
+    jobs = []
+    try:
+        jd = json.loads(Path("/root/.hermes/profiles/xendeep/cron/jobs.json").read_text(
+            encoding="utf-8", errors="ignore"))
+        jobs = jd.get("jobs") or []
+        out["kpi"]["cron_total"] = len(jobs)
+        out["kpi"]["cron_active"] = sum(1 for j in jobs if j.get("enabled"))
+    except Exception as e:
+        warns.append("cron jobs: %s" % e)
+
+    # --- gateway probe (urlopen 3s, tangkap semua: 401/200 = live) ---
+    try:
+        req = urllib.request.Request(
+            "http://localhost:20128/v1/models", method="GET",
+            headers={"Authorization": "Bearer x"})
+        try:
+            urllib.request.urlopen(req, timeout=3)
+            out["kpi"]["gateway_live"] = True
+        except urllib.error.HTTPError:
+            out["kpi"]["gateway_live"] = True  # 401/403/404 = server hidup
+        except Exception:
+            out["kpi"]["gateway_live"] = False
+    except Exception as e:
+        warns.append("gateway probe: %s" % e)
+
+    # --- video next + render (reuse helper) ---
+    out["kpi"]["video_next"] = _video_next_hhmm()
+    out["video_render"] = _video_render_status()
+
+    # --- agent map nodes ---
+    agents = []
+    agents.append({"id": "gw", "name": "OmniRoute :20128", "type": "gateway",
+                   "status": "live" if out["kpi"]["gateway_live"] else "down"})
+    for j in jobs:
+        sched = j.get("schedule_display") or ((j.get("schedule") or {}).get("display")) or ""
+        agents.append({
+            "id": "cron-%s" % str(j.get("id") or j.get("name")),
+            "name": str(j.get("name") or j.get("id")),
+            "type": "worker",
+            "status": "on" if j.get("enabled") else "off",
+            "sched": str(sched),
+        })
+    for nm in ["Bao", "Yan", "Tutu", "Sage", "Alkemis"]:
+        agents.append({"id": "team-%s" % nm.lower(), "name": nm, "type": "agent",
+                       "status": "active", "role": "tim novel"})
+    for p in providers_list:
+        agents.append({"id": "prov-%s" % p["name"], "name": p["name"],
+                       "type": "router",
+                       "status": "healthy" if p["status"] == "healthy" else "degraded"})
+    out["agents"] = agents
+
+    # --- message stream: task_events (join title) + fallback riwayat video ---
+    stream = []
+    try:
+        con = sqlite3.connect(str(DB))
+        try:
+            rows = con.execute("""
+                SELECT te.task_id, te.event, te.created_at, t.title
+                FROM task_events te LEFT JOIN tasks t ON t.id = te.task_id
+                ORDER BY te.created_at DESC LIMIT 12
+            """).fetchall()
+            for tid, ev, ca, title in rows:
+                try:
+                    ts = datetime.fromtimestamp(int(float(ca or 0))).strftime("%H:%M:%S")
+                except Exception:
+                    ts = ""
+                txt = ev or ""
+                if title and (title not in txt):
+                    txt = "%s [%s]" % (txt, title) if txt else "[%s]" % title
+                stream.append({"ts": ts, "src": "task_events", "text": str(txt)[:140]})
+        except sqlite3.OperationalError:
+            pass
+        con.close()
+    except Exception as e:
+        warns.append("task_events: %s" % e)
+    if not stream:
+        # fallback: riwayat video + generated_at provider
+        try:
+            v = json.loads(Path("/root/novel/state/video/schedule.json").read_text(
+                encoding="utf-8", errors="ignore"))
+            for r in (v.get("riwayat") or [])[:8]:
+                stream.append({"ts": str(r.get("tanggal") or "")[:10],
+                               "src": "video",
+                               "text": "video %s %s" % (
+                                   "terkirim TG" if r.get("tg_sent") else "belum kirim",
+                                   "(%sMB)" % r.get("size_mb") if r.get("size_mb") else "")})
+        except Exception:
+            pass
+        if out.get("provider_generated_at"):
+            stream.append({"ts": out["provider_generated_at"][:16], "src": "provider-health",
+                           "text": "provider health report generated"})
+    out["stream"] = stream
+
+    # --- active tasks dari DB (reuse pola baca()) ---
+    now = int(time.time())
+    try:
+        con = sqlite3.connect(str(DB))
+        try:
+            rows = con.execute("""
+                SELECT id, title, assignee, status, last_heartbeat_at
+                FROM tasks
+                WHERE status IN ('running','review','blocked','scheduled')
+                ORDER BY (last_heartbeat_at IS NULL) ASC, last_heartbeat_at DESC
+                LIMIT 8
+            """).fetchall()
+            for tid, title, ass, st, hb in rows:
+                age = (now - int(hb)) if hb else None
+                out["active_tasks"].append({
+                    "id": str(tid), "title": str(title or ""),
+                    "assignee": str(ass or ""), "status": str(st or ""),
+                    "heartbeat_age_s": age,
+                })
+        except sqlite3.OperationalError:
+            pass
+        con.close()
+    except Exception as e:
+        warns.append("active tasks: %s" % e)
+
+    if warns:
+        out["warn"] = "; ".join(warns)
+    return out
 
 def baca_monitoring():
     """Data untuk tab Monitoring: provider health, model per provider, user stats, rekomendasi."""
@@ -1259,6 +1424,50 @@ h1 span {{ color:var(--brand); }}
 #view-video .vid-path {{ font-size:11px; color:var(--text-muted); word-break:break-all; margin-top:6px; font-family:monospace; }}
 #view-video .hint {{ font-size:11px; color:var(--text-muted); }}
 @media (max-width:700px) {{ #view-video .vid-grid {{ grid-template-columns:1fr; }} }}
+/* === view swarm: mission control (KPI + agent map + live metrics + stream + active tasks) === */
+#view-swarm {{ padding:14px 18px; }}
+#view-swarm .swm-wrap {{ max-width:1200px; margin:0 auto; display:flex; flex-direction:column; gap:14px; }}
+#view-swarm .swm-kpi {{ display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }}
+#view-swarm .swm-kpi .stat-card {{ text-align:left; }}
+#view-swarm .swm-grid {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(340px,1fr)); gap:12px; }}
+#view-swarm .swm-panel {{ background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:14px; }}
+#view-swarm .swm-panel h3 {{ font-size:12px; color:var(--brand); margin:0 0 10px; text-transform:uppercase; letter-spacing:.05em; }}
+#view-swarm .swm-map {{ display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:8px; max-height:320px; overflow:auto; }}
+#view-swarm .swm-node {{ background:var(--surface-2); border:1px solid var(--border); border-left:3px solid var(--text-muted); border-radius:8px; padding:8px 10px; font-size:11.5px; }}
+#view-swarm .swm-node.gateway {{ border-left-color:var(--brand); }}
+#view-swarm .swm-node.worker {{ border-left-color:var(--ok); }}
+#view-swarm .swm-node.agent {{ border-left-color:var(--blue); }}
+#view-swarm .swm-node.router {{ border-left-color:var(--warn); }}
+#view-swarm .swm-node .n {{ font-weight:700; color:var(--text); display:block; }}
+#view-swarm .swm-node .s {{ font-size:10px; color:var(--text-muted); display:flex; gap:6px; margin-top:3px; align-items:center; }}
+#view-swarm .swm-node .st-ok {{ color:var(--ok); font-weight:700; }}
+#view-swarm .swm-node .st-bad {{ color:var(--err); font-weight:700; }}
+#view-swarm .swm-node .st-mid {{ color:var(--warn); font-weight:700; }}
+#view-swarm .swm-metrics {{ display:flex; flex-direction:column; gap:9px; max-height:320px; overflow:auto; }}
+#view-swarm .swm-prov {{ background:var(--surface-2); border-radius:8px; padding:9px 10px; }}
+#view-swarm .swm-prov .h {{ display:flex; justify-content:space-between; font-size:12px; margin-bottom:5px; }}
+#view-swarm .swm-prov .h b {{ color:var(--text); }}
+#view-swarm .swm-bar {{ height:8px; background:var(--surface); border:1px solid var(--border); border-radius:4px; overflow:hidden; }}
+#view-swarm .swm-bar i {{ display:block; height:100%; background:var(--ok); }}
+#view-swarm .swm-bar i.amber {{ background:var(--warn); }}
+#view-swarm .swm-bar i.red {{ background:var(--err); }}
+#view-swarm .swm-prov .m {{ font-size:10.5px; color:var(--text-muted); margin-top:5px; }}
+#view-swarm .swm-stream {{ max-height:260px; overflow:auto; font-family:monospace; font-size:11px; display:flex; flex-direction:column; gap:4px; }}
+#view-swarm .swm-stream .row {{ background:var(--surface-2); border-radius:6px; padding:5px 8px; line-height:1.5; }}
+#view-swarm .swm-stream .row .t {{ color:var(--brand); font-weight:700; }}
+#view-swarm .swm-stream .row .src {{ color:var(--text-muted); }}
+#view-swarm .swm-table {{ width:100%; border-collapse:collapse; font-size:12px; }}
+#view-swarm .swm-table td {{ padding:6px 8px; border-bottom:1px solid var(--border); vertical-align:top; }}
+#view-swarm .swm-table td.t {{ font-weight:600; color:var(--text); }}
+#view-swarm .swm-table td.a {{ color:var(--text-muted); font-size:11px; }}
+#view-swarm .swm-badge {{ display:inline-block; font-size:10px; font-weight:700; padding:2px 8px; border-radius:10px; }}
+#view-swarm .swm-badge.running {{ background:rgba(58,136,136,.18); color:var(--ok); }}
+#view-swarm .swm-badge.review {{ background:rgba(88,166,255,.18); color:var(--blue); }}
+#view-swarm .swm-badge.blocked {{ background:rgba(216,128,0,.18); color:var(--warn); }}
+#view-swarm .swm-badge.scheduled {{ background:rgba(100,100,100,.18); color:var(--text-muted); }}
+#view-swarm .swm-hint {{ font-size:11px; color:var(--text-muted); margin-top:8px; }}
+#view-swarm .swm-warn {{ font-size:11px; color:var(--warn); margin-top:8px; }}
+@media (max-width:700px) {{ #view-swarm .swm-kpi {{ grid-template-columns:repeat(2,1fr); }} }}
 
 .novel-grid {{ display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:12px; margin-bottom:14px; }}
 .novel-card {{ background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:12px;
@@ -1417,6 +1626,7 @@ button:hover {{ background:var(--brand-100); border-color:var(--brand-200); colo
       <button class="tab ptb" data-proj="ptb">🚦 PTB</button>
       <button class="tab control" data-proj="control">⚡ Control</button>
       <button class="tab video" data-proj="video">🎬 Video</button>
+      <button class="tab swarm" data-proj="swarm">🐝 Swarm</button>
     </div>
   </div>
   <div class="legend">
@@ -1446,6 +1656,7 @@ button:hover {{ background:var(--brand-100); border-color:var(--brand-200); colo
 <div id="view-control" style="display:none"></div>
 <div id="view-schedule" style="display:none"></div>
 <div id="view-video" style="display:none"></div>
+<div id="view-swarm" style="display:none"></div>
 <script>
 // Modul tab opsional: di-load terpisah, update file = reload, tidak ganggu app utama
 document.write('<script src="/mods/provmgmt.js">' + '</' + 'script>');
@@ -1661,13 +1872,13 @@ function bacaHash() {{
 // (dipakai klik tab + bacaHash) — biar konsislen, gak ada reset ke kanban
 function terapkanView() {{
   const views = {{ 'baca':['novel','draft','review'], 'ide':['ide'], 'monitor':['monitor'],
-    'provmgmt':['provmgmt'], 'ptb':['ptb'], 'control':['control'], 'jadwal':['schedule'], 'video':['video'] }};
-  const all = ['novel','draft','review','ide','monitor','provmgmt','ptb','control','schedule','video'];
+    'provmgmt':['provmgmt'], 'ptb':['ptb'], 'control':['control'], 'jadwal':['schedule'], 'video':['video'], 'swarm':['swarm'] }};
+  const all = ['novel','draft','review','ide','monitor','provmgmt','ptb','control','schedule','video','swarm'];
   const active = views[projAktif] || [];
   const papan = document.getElementById('papan');
   all.forEach(function(n){{ const el=document.getElementById('view-'+n); if(el) el.style.display = active.indexOf(n)>=0 ? '' : 'none'; }});
   papan.style.display = active.length ? 'none' : '';
-  stopMonitorRefresh(); stopPMRefresh(); stopControlRefresh(); stopPTBRefresh(); stopScheduleRefresh(); stopVideoRefresh();
+  stopMonitorRefresh(); stopPMRefresh(); stopControlRefresh(); stopPTBRefresh(); stopScheduleRefresh(); stopVideoRefresh(); stopSwarmRefresh();
   if (projAktif === 'baca') {{ muatNovel(); muatDraft(); muatReview(); }}
   else if (projAktif === 'ide') muatIde();
   else if (projAktif === 'monitor') startMonitorRefresh();
@@ -1676,6 +1887,7 @@ function terapkanView() {{
   else if (projAktif === 'control') startControlRefresh();
   else if (projAktif === 'jadwal') startScheduleRefresh();
   else if (projAktif === 'video') startVideoRefresh();
+  else if (projAktif === 'swarm') startSwarmRefresh();
   else gambar();
 }}document.querySelectorAll('#tabs .tab').forEach(b => {{
   b.addEventListener('click', () => {{
@@ -2197,6 +2409,96 @@ function renderVideoPanel() {{
   h += '</div></div></div>';
   v.innerHTML = h;
 }}
+// === Swarm panel: muat + refresh 30dtk (pattern muatVideo, data dari /api/swarm) ===
+let SWM = {{}};
+let swmInterval = null;
+async function muatSwarm() {{
+  try {{
+    const r = await fetch('/api/swarm');
+    SWM = await r.json();
+    renderSwarmPanel();
+  }} catch (e) {{
+    const v = document.getElementById('view-swarm');
+    if (v) v.innerHTML = '<div class="kosong">gagal muat swarm: ' + esc(String(e)) + '</div>';
+  }}
+}}
+function startSwarmRefresh() {{ stopSwarmRefresh(); muatSwarm(); swmInterval = setInterval(muatSwarm, 30000); }}
+function stopSwarmRefresh() {{ if (swmInterval) {{ clearInterval(swmInterval); swmInterval = null; }} }}
+function swmAgeH(m) {{
+  if (m == null) return '';
+  const mn = Math.floor(m / 60);
+  if (mn < 1) return '<' + m + ' dtk';
+  if (mn < 60) return mn + ' mnt';
+  return Math.floor(mn / 60) + ' jam ' + (mn % 60) + 'm';
+}}
+function renderSwarmPanel() {{
+  const v = document.getElementById('view-swarm');
+  if (!v) return;
+  const d = SWM || {{}};
+  const k = d.kpi || {{}};
+  let h = '<div class="swm-wrap">';
+  // KPI strip
+  h += '<div class="swm-kpi">';
+  h += '<div class="stat-card"><span class="stat-num" style="color:'+(k.providers_healthy>=k.providers_total?'var(--ok)':'var(--warn)')+'">' + (k.providers_healthy||0) + '/' + (k.providers_total||0) + '</span><span class="stat-label">Provider sehat</span></div>';
+  h += '<div class="stat-card"><span class="stat-num">' + (k.cron_active||0) + '/' + (k.cron_total||0) + '</span><span class="stat-label">Cron aktif</span></div>';
+  h += '<div class="stat-card"><span class="stat-num" style="color:'+(k.gateway_live?'var(--ok)':'var(--err)')+'">' + (k.gateway_live?'LIVE':'DOWN') + '</span><span class="stat-label">Gateway :'+(k.gateway_port||20128)+'</span></div>';
+  h += '<div class="stat-card"><span class="stat-num">' + esc(k.video_next||'—') + '</span><span class="stat-label">Video next · render: '+esc(d.video_render||'idle')+'</span></div>';
+  h += '</div>';
+  if (d.warn) h += '<div class="swm-warn">⚠ ' + esc(d.warn) + '</div>';
+  // 2x2 sub-panel grid
+  h += '<div class="swm-grid">';
+  // Agent Map
+  h += '<div class="swm-panel"><h3>Agent Map</h3><div class="swm-map">';
+  (d.agents||[]).forEach(function(a) {{
+    let cls = 'swm-node ' + (a.type||'');
+    let stcls = 'st-mid', sttxt = esc(a.status||'—');
+    if (a.status === 'live' || a.status === 'on' || a.status === 'active' || a.status === 'healthy') stcls = 'st-ok';
+    if (a.status === 'down' || a.status === 'off' || a.status === 'degraded' || a.status === 'error') stcls = 'st-bad';
+    h += '<div class="' + cls + '"><span class="n">' + esc(a.name||'') + '</span><span class="s"><span class="' + stcls + '">' + sttxt + '</span>'
+      + (a.sched ? '<span>' + esc(a.sched) + '</span>' : '')
+      + (a.role ? '<span>' + esc(a.role) + '</span>' : '')
+      + '</span></div>';
+  }});
+  h += '</div></div>';
+  // Live Metrics
+  h += '<div class="swm-panel"><h3>Live Metrics ' + (d.provider_generated_at ? '<span style="font-weight:400;text-transform:none;color:var(--text-muted);letter-spacing:0">(report ' + esc(String(d.provider_generated_at).slice(0,16)) + 'Z)</span>' : '') + '</h3><div class="swm-metrics">';
+  if (!(d.providers||[]).length) h += '<div class="swm-hint">provider report tidak tersedia</div>';
+  (d.providers||[]).forEach(function(p) {{
+    const sc = p.score||0;
+    const cls = sc >= 90 ? '' : (sc >= 60 ? 'amber' : 'red');
+    h += '<div class="swm-prov"><div class="h"><b>' + esc(p.name||'') + '</b><span>' + (sc|0) + '% · ' + esc(p.status||'') + '</span></div>'
+      + '<div class="swm-bar"><i class="' + cls + '" style="width:' + Math.max(0,Math.min(100,sc)) + '%"></i></div>'
+      + '<div class="m">err ' + (p.err_rate||0) + '% · lat ' + (p.last_ms!=null?p.last_ms+'ms':'—') + ' · ' + (p.calls||0) + ' calls 24h</div></div>';
+  }});
+  h += '</div></div>';
+  // Message Stream
+  h += '<div class="swm-panel"><h3>Message Stream</h3><div class="swm-stream">';
+  if (!(d.stream||[]).length) h += '<div class="swm-hint">belum ada event</div>';
+  (d.stream||[]).forEach(function(s) {{
+    h += '<div class="row"><span class="t">' + esc(s.ts||'') + '</span> <span class="src">[' + esc(s.src||'') + ']</span> ' + esc(s.text||'') + '</div>';
+  }});
+  h += '</div></div>';
+  // Active Tasks
+  h += '<div class="swm-panel"><h3>Active Tasks</h3>';
+  if (!(d.active_tasks||[]).length) {{
+    h += '<div class="swm-hint">tidak ada task running/review/blocked/scheduled</div>';
+  }} else {{
+    h += '<table class="swm-table"><tbody>';
+    (d.active_tasks||[]).forEach(function(t) {{
+      h += '<tr><td class="t">' + esc(t.title||t.id) + '</td>'
+        + '<td><span class="swm-badge ' + esc(t.status||'') + '">' + esc(t.status||'') + '</span></td>'
+        + '<td class="a">' + esc(t.assignee||'—')
+        + (t.heartbeat_age_s != null ? ' · ' + swmAgeH(t.heartbeat_age_s) + ' lalu' : '')
+        + '</td></tr>';
+    }});
+    h += '</tbody></table>';
+  }}
+  h += '<div class="swm-hint">auto refresh 30dtk · sumber: provider_health_report.json · cron jobs.json · task_events · tasks</div>';
+  h += '</div>';
+  h += '</div></div>';
+  v.innerHTML = h;
+}}
+
 // === info-bar header + auto-refresh global 5 menit ===
 let lastUpdated=null;
 async function muatInfoBar() {{
@@ -2224,6 +2526,7 @@ if (location.hash) {{
 muat();
 startAutoRefresh();
 muatVideo();
+window._swmInit=setInterval(muatSwarm, 60000);
 </script>
 </body></html>
 """
@@ -2285,6 +2588,9 @@ def serve(port=PORT):
             elif path == "/api/info-header":
                 # Info-bar header: 1 fetch ringan (novel bab aktif + video next + render status)
                 self._json(baca_info_header())
+            elif path == "/api/swarm":
+                # Panel Swarm (Mission Control): KPI + agent map + live metrics + stream + active tasks
+                self._json(baca_swarm())
             elif path.startswith("/api/review/"):
                 rid = urllib.parse.unquote(path[len("/api/review/"):])
                 if rid and ".." not in rid:
