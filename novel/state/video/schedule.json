@@ -1,0 +1,41 @@
+{
+  "rotasi": {
+    "pool": "hooks_daily_v1.txt",
+    "index": 0,
+    "total_quotes": 14,
+    "next": "2026-12-13T07:00:00+07:00"
+  },
+  "riwayat": [
+    {
+      "tanggal": "2026-12-11",
+      "files": {
+        "tiktok": "/root/.hermes/profiles/tike/workspace/daily/2026-12-11/tiktok.mp4",
+        "shorts": "/root/.hermes/profiles/tike/workspace/daily/2026-12-11/shorts.mp4",
+        "reels": "/root/.hermes/profiles/tike/workspace/daily/2026-12-11/reels.mp4"
+      },
+      "size_mb": 4.2,
+      "tg_sent": true,
+      "ts": 1765430400
+    },
+    {
+      "tanggal": "2026-12-12",
+      "files": {
+        "tiktok": "/root/.hermes/profiles/tike/workspace/daily/tiktok_20261212.mp4",
+        "shorts": "/root/.hermes/profiles/tike/workspace/daily/shorts_20261212.mp4",
+        "reels": "/root/.hermes/profiles/tike/workspace/daily/reels_20261212.mp4"
+      },
+      "size_mb": 52.8,
+      "duration_s": { "tiktok": 32, "shorts": 19, "reels": 13 },
+      "tg_sent": true,
+      "font": "Righteous (hook) + Bungee (CTA)",
+      "cta": "xEndEep",
+      "transisi": "dissolve halus",
+      "jalur_C_hyperframes": "/root/.hermes/profiles/tike/workspace/hf-quotes/renders/hf-quotes_2026-12-12_20-54-43.mp4",
+      "ts": 1765690800
+    }
+  ],
+  "render": {
+    "status": "idle",
+    "ts": 1765690800
+  }
+}
