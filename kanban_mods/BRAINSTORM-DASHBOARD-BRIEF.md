@@ -116,7 +116,7 @@ const modules = [M1_KPI, M2_PROVIDERS, M3_TOKENS, M4_PIPELINE, M5_CRON, M6_ORG, 
 | `planned[]` | list (4) | id, title, description, impact, effort |
 | `implemented[]` | list (6) | title, implemented_at, note |
 | `/root/.hermes/profiles/xendeep/cron/jobs.json` | dict | jobs[] |
-| `jobs[]` | list (18) | id, name, prompt, skills, skill, model, provider, provider_snapshot, model_snapshot, base_url |
+| `jobs[]` | list (18) | id, name, prompt, skills, skill, model, provider, provider_snapshot, model_snapshot, base_url, script, no_agent, context_from, schedule, schedule_display, repeat, enabled, state, paused_at, paused_reason, created_at, next_run_at, last_run_at, last_status, last_error, last_delivery_error, deliver, origin, enabled_toolsets, workdir, fire_claim |
 | `http://localhost:8081/api/swarm` | dict | kpi{}, agents[], providers[], stream[], active_tasks[], video_render{}, ts, provider_generated_at |
 | `kpi` | dict | providers_healthy, providers_total, cron_active, cron_total, gateway_live, gateway_port, video_next |
 | `agents[]` | list | id, name, type, status, ... |
