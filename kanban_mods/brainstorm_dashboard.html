@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brainstorm Dashboard — xEndEep</title>
+<style>
+/* ============ DESIGN TOKENS (Paperclip-style :root custom props) ============ */
+:root{
+  --bg:#0b0d12; --bg2:#11141c; --panel:#151926; --panel2:#1a2030;
+  --ink:#e7ecf5; --muted:#8a94a8; --line:#232a3b;
+  --green:#34d399; --yellow:#fbbf24; --red:#f87171; --blue:#60a5fa; --orange:#fb923c; --gray:#6b7280;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --sans:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.45}
+a{color:var(--blue);text-decoration:none}
+h1{font-size:18px;margin:0}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 10px;font-weight:600}
+.mono{font-family:var(--mono);font-size:12px}
+.wrap{max-width:1280px;margin:0 auto;padding:14px}
+.topbar{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);margin-bottom:14px}
+.topbar .dot{width:8px;height:8px;border-radius:50%;background:var(--gray);display:inline-block}
+.topbar .dot.live{background:var(--green);box-shadow:0 0 8px var(--green)}
+.topbar .sub{color:var(--muted);font-size:12px}
+/* ============ LAYOUT ============ */
+.grid{display:grid;grid-template-columns:1fr;gap:12px}
+@media(min-width:900px){.grid{grid-template-columns:1fr 1fr}.mod-full{grid-column:1/-1}}
+.mod{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+.mod h2{display:flex;justify-content:space-between;align-items:center}
+.mod h2 .asof{font-size:10px;text-transform:none;letter-spacing:0;color:var(--muted);font-family:var(--mono);font-weight:400}
+/* ============ M1 KPI STRIP ============ */
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+@media(min-width:600px){.kpis{grid-template-columns:repeat(3,1fr)}}
+@media(min-width:1000px){.kpis{grid-template-columns:repeat(6,1fr)}}
+.kpi{background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:10px}
+.kpi .v{font-family:var(--mono);font-size:18px;font-weight:700}
+.kpi .l{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-top:2px}
+.kpi.ok .v{color:var(--green)} .kpi.warn .v{color:var(--yellow)} .kpi.bad .v{color:var(--red)}
+/* ============ BADGES ============ */
+.badge{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:600;font-family:var(--mono);border:1px solid transparent}
+.b-live,.b-on,.b-healthy,.b-route,.b-ok{color:var(--green);border-color:var(--green)}
+.b-degraded,.b-waiting,.b-scheduled,.b-medium{color:var(--yellow);border-color:var(--yellow)}
+.b-exhausted,.b-off,.b-paused,.b-blocked,.b-L{color:var(--red);border-color:var(--red)}
+.b-running,.b-planned,.b-high{color:var(--blue);border-color:var(--blue)}
+.b-awaiting{color:var(--orange);border-color:var(--orange)}
+.b-gray,.b-inactive,.b-parked,.b-rejected,.b-low{color:var(--gray);border-color:var(--gray)}
+/* ============ TABLES ============ */
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{color:var(--muted);text-transform:uppercase;font-size:10px;letter-spacing:.06em;text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+td.num,th.num{text-align:right;font-family:var(--mono)}
+tr:hover td{background:var(--bg2)}
+.tablewrap{overflow-x:auto}
+/* ============ FILTERS ============ */
+.filters{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.filters select,.filters input,.filters button{background:var(--bg2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px 8px;font-size:12px;font-family:var(--mono)}
+.filters button{cursor:pointer}
+.filters button:hover{border-color:var(--blue)}
+/* ============ BARS (M3 token breakdown) ============ */
+.bar-row{display:grid;grid-template-columns:220px 1fr 70px;gap:8px;align-items:center;margin-bottom:5px;font-size:12px}
+@media(max-width:560px){.bar-row{grid-template-columns:110px 1fr 60px}}
+.bar-row .lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--mono);color:var(--muted)}
+.bar-track{background:var(--bg2);border-radius:4px;height:14px;overflow:hidden}
+.bar-fill{height:100%;background:var(--blue);border-radius:4px}
+.bar-row .val{font-family:var(--mono);text-align:right}
+/* ============ PIPELINE (M4) ============ */
+.pipe{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;overflow-x:auto}
+@media(max-width:700px){.pipe{grid-template-columns:repeat(2,1fr)}}
+.pipecol{background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:8px;min-height:120px}
+.pipecol h3{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 8px;display:flex;justify-content:space-between}
+.pipecol h3 .cnt{font-family:var(--mono)}
+.card{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:7px;margin-bottom:6px;font-size:12px;cursor:pointer}
+.card:hover{border-color:var(--blue)}
+.card .t{font-weight:600;margin-bottom:3px}
+.card .meta{display:flex;gap:4px;flex-wrap:wrap;font-size:10px}
+.prog{height:8px;background:var(--bg2);border-radius:4px;overflow:hidden;margin:10px 0}
+.prog .f{height:100%;background:var(--green)}
+/* ============ ORG (M6) ============ */
+.orggrid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+@media(min-width:700px){.orggrid{grid-template-columns:repeat(4,1fr)}}
+.orgcard{background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:10px;text-align:center}
+.orgcard .name{font-weight:700;margin-bottom:2px}
+.orgcard .m{font-family:var(--mono);font-size:11px;color:var(--muted)}
+.orgcard .st{margin-top:4px}
+/* ============ ACTIVITY (M7) ============ */
+.log{max-height:260px;overflow-y:auto;font-family:var(--mono);font-size:11px}
+.log .item{padding:4px 6px;border-bottom:1px solid var(--line);display:flex;gap:8px}
+.log .ts{color:var(--muted);white-space:nowrap}
+.log .src{color:var(--orange);white-space:nowrap}
+.log .err .txt{color:var(--red)}
+/* ============ MISC ============ */
+.note{font-size:11px;color:var(--muted);margin-top:8px}
+.warn-box{background:rgba(248,113,113,.08);border:1px solid var(--red);border-radius:8px;padding:8px 10px;margin-top:10px;font-size:12px}
+.warn-box b{color:var(--red)}
+.summary-cards{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:10px}
+@media(min-width:700px){.summary-cards{grid-template-columns:repeat(5,1fr)}}
+.hidden{display:none}
+#swarm-status{font-family:var(--mono);font-size:11px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <h1>🧠 Brainstorm Dashboard</h1>
+    <span id="swarm-status"><span class="dot" id="swarm-dot"></span> /api/swarm: checking…</span>
+    <span class="sub">xEndEep internal — data as of <span class="mono">2026-12-11T15:21:15Z</span></span>
+  </div>
+  <div class="grid">
+    <div class="mod mod-full" id="mod-kpi"></div>
+    <div class="mod mod-full" id="mod-providers"></div>
+    <div class="mod" id="mod-tokens"></div>
+    <div class="mod" id="mod-pipeline"></div>
+    <div class="mod" id="mod-cron"></div>
+    <div class="mod" id="mod-org"></div>
+    <div class="mod mod-full" id="mod-activity"></div>
+  </div>
+</div>
+
+<script>
+/* ====================================================================
+   EMBEDDED DATA (static JSON snapshots — CORS-safe inline)
+   ==================================================================== */
+const DATA = {"provider_quota": {"generated_at": "2026-12-11T15:21:15Z", "window_hours": 24, "upserted": 85, "provider_quota_state_rows": 85, "entries": [{"provider": "agnes", "model": "agnes-3.0-flash", "connection_id": "701640f5-5a7...", "calls_24h": 362, "ok": 340, "err": 22, "error_rate": 0.0608, "tokens_total_24h": 26879404}, {"provider": "agnes", "model": "agnes-3.0-flash", "connection_id": "387c675f-061...", "calls_24h": 182, "ok": 182, "err": 0, "error_rate": 0.0, "tokens_total_24h": 23688982}, {"provider": "agnes", "model": "agnes-2.5-flash", "connection_id": "387c675f-061...", "calls_24h": 39, "ok": 39, "err": 0, "error_rate": 0.0, "tokens_total_24h": 10001609}, {"provider": "openrouter", "model": "nvidia/nemotron-3.5-super-vl:free", "connection_id": "db2743d5-96c...", "calls_24h": 17, "ok": 17, "err": 0, "error_rate": 0.0, "tokens_total_24h": 3965169}, {"provider": "agnes", "model": "agnes-2.5-flash", "connection_id": "701640f5-5a7...", "calls_24h": 122, "ok": 117, "err": 5, "error_rate": 0.041, "tokens_total_24h": 2650146}, {"provider": "openrouter", "model": "liquid/lfm-3-1.7b:free", "connection_id": "db2743d5-96c...", "calls_24h": 6, "ok": 5, "err": 1, "error_rate": 0.1667, "tokens_total_24h": 1619483}, {"provider": "cloudflare-playground", "model": "moonshotai/kimi-k2.7-code", "connection_id": "noauth...", "calls_24h": 9, "ok": 4, "err": 5, "error_rate": 0.5556, "tokens_total_24h": 266641}, {"provider": "openrouter", "model": "nvidia/nemotron-3.5-lightning:free", "connection_id": "db2743d5-96c...", "calls_24h": 1, "ok": 1, "err": 0, "error_rate": 0.0, "tokens_total_24h": 265390}, {"provider": "openrouter", "model": "recursive/flint-v1.1:free", "connection_id": "db2743d5-96c...", "calls_24h": 4, "ok": 3, "err": 1, "error_rate": 0.25, "tokens_total_24h": 260093}, {"provider": "cloudflare-playground", "model": "zai-org/glm-5.2", "connection_id": "noauth...", "calls_24h": 15, "ok": 8, "err": 7, "error_rate": 0.4667, "tokens_total_24h": 231322}, {"provider": "codebuddy-intl", "model": "minimax-m3", "connection_id": "68a601ae-259...", "calls_24h": 2, "ok": 2, "err": 0, "error_rate": 0.0, "tokens_total_24h": 191202}, {"provider": "cloudflare-playground", "model": "moonshotai/kimi-k2.6", "connection_id": "noauth...", "calls_24h": 12, "ok": 4, "err": 8, "error_rate": 0.6667, "tokens_total_24h": 173820}, {"provider": "cloudflare-playground", "model": "mistralai/mistral-small-3.1-24b-instruct", "connection_id": "noauth...", "calls_24h": 9, "ok": 2, "err": 7, "error_rate": 0.7778, "tokens_total_24h": 105037}, {"provider": "agnes", "model": "agnes-3.0-flash", "connection_id": "2d7b8d02-484...", "calls_24h": 2, "ok": 2, "err": 0, "error_rate": 0.0, "tokens_total_24h": 92088}, {"provider": "cloudflare-playground", "model": "deepseek-ai/deepseek-r1-distill-qwen-32b", "connection_id": "noauth...", "calls_24h": 8, "ok": 1, "err": 7, "error_rate": 0.875, "tokens_total_24h": 56790}, {"provider": "codebuddy-intl", "model": "glm-5.2", "connection_id": "68a601ae-259...", "calls_24h": 12, "ok": 12, "err": 0, "error_rate": 0.0, "tokens_total_24h": 5096}, {"provider": "openrouter", "model": "~recursive/flint-latest:free", "connection_id": "db2743d5-96c...", "calls_24h": 27, "ok": 3, "err": 24, "error_rate": 0.8889, "tokens_total_24h": 2711}, {"provider": "codebuddy-intl", "model": "kimi-k3", "connection_id": "68a601ae-259...", "calls_24h": 3, "ok": 3, "err": 0, "error_rate": 0.0, "tokens_total_24h": 1940}, {"provider": "openrouter", "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", "connection_id": "db2743d5-96c...", "calls_24h": 2, "ok": 2, "err": 0, "error_rate": 0.0, "tokens_total_24h": 1550}, {"provider": "openrouter", "model": "deepseek/deepseek-v4.1-flash", "connection_id": "2adb109a-594...", "calls_24h": 40, "ok": 38, "err": 2, "error_rate": 0.05, "tokens_total_24h": 1217}, {"provider": "openrouter", "model": "connection-test", "connection_id": "2adb109a-594...", "calls_24h": 33, "ok": 33, "err": 0, "error_rate": 0.0, "tokens_total_24h": 0}, {"provider": "agnes", "model": "agnes-2.0-flash", "connection_id": "2d7b8d02-484...", "calls_24h": 154, "ok": 0, "err": 154, "error_rate": 1.0, "tokens_total_24h": 0}, {"provider": "agnes", "model": "connection-test", "connection_id": "2d7b8d02-484...", "calls_24h": 33, "ok": 33, "err": 0, "error_rate": 0.0, "tokens_total_24h": 0}, {"provider": "cohere", "model": "command-a-03-2025", "connection_id": "30dcc0d5-4ac...", "calls_24h": 2, "ok": 0, "err": 2, "error_rate": 1.0, "tokens_total_24h": 0}, {"provider": "cohere", "model": "command-a-reasoning-08-2025", "connection_id": "30dcc0d5-4ac...", "calls_24h": 21, "ok": 0, "err": 21, "error_rate": 1.0, "tokens_total_24h": 0}, {"provider": "cohere", "model": "command-a-vision-07-2025", "connection_id": "30dcc0d5-4ac...", "calls_24h": 7, "ok": 0, "err": 7, "error_rate": 1.0, "tokens_total_24h": 0}, {"provider": "cohere", "model": "command-r-08-2024", "connection_id": "30dcc0d5-4ac...", "calls_24h": 1, "ok": 0, "err": 1, "error_rate": 1.0, "tokens_total_24h": 0}, {"provider": "cohere", "model": "command-r-plus-08-2024", "connection_id": "30dcc0d5-4ac...", "calls_24h": 6, "ok": 0, "err": 6, "error_rate": 1.0, "tokens_total_24h": 0}, {"provider": "cohere", "model": "command-r7b-12-2024", "connection_id": "30dcc0d5-4ac...", "calls_24h": 2, "ok": 0, "err": 2, "error_rate": 1.0, "tokens_total_24h": 0}, {"provider": "cohere", "model": "connection-test", "connection_id": "30dcc0d5-4ac...", "calls_24h": 33, "ok": 32, "err": 1, "error_rate": 0.0303, "tokens_total_24h": 0}, {"provider": "anyapi", "model": "connection-test", "connection_id": "38363e58-1da...", "calls_24h": 33, "ok": 31, "err": 2, "error_rate": 0.0606, "tokens_total_24h": 0}, {"provider": "agnes", "model": "agnes-2.0-flash", "connection_id": "387c675f-061...", "calls_24h": 125, "ok": 0, "err": 125, "error_rate": 1.0, "tokens_total_24h": 0}, {"provider": "agnes", "model": "connection-test", "connection_id": "387c675f-061...", "calls_24h": 33, "ok": 33, "err": 0, "error_rate": 0.0, "tokens_total_24h": 0}, {"provider": "minimax-code", "model": "connection-test", "connection_id": "3cfe9211-590...", "calls_24h": 31, "ok": 0, "err": 31, "error_rate": 1.0, "tokens_total_24h": 0}, {"provider": "kiro", "model": "connection-test", "connection_id": "4faf4155-69c...", "calls_24h": 31, "ok": 0, "err": 31, "error_rate": 1.0, "tokens_total_24h": 0}, {"provider": "codebuddy-intl", "model": "connection-test", "connection_id": "68a601ae-259...", "calls_24h": 33, "ok": 33, "err": 0, "error_rate": 0.0, "tokens_total_24h": 0}, {"provider": "codebuddy-intl", "model": "glm-5v-turbo", "connection_id": "68a601ae-259...", "calls_24h": 1, "ok": 0, "err": 1, "error_rate": 1.0, "tokens_total_24h": 0}, {"provider": "codebuddy-intl", "model": "gpt-5.3-codex", "connection_id": "68a601ae-259...", "calls_24h": 1, "ok": 0, "err": 1, "error_rate": 1.0, "tokens_total_24h": 0}, {"provider": "codebuddy-intl", "model": "gpt-5.6-luna", "connection_id": "68a601ae-259...", "calls_24h": 1, "ok": 0, "err": 1, "error_rate": 1.0, "tokens_total_24h": 0}, {"provider": "codebuddy-intl", "model": "gpt-5.6-terra", "connection_id": "68a601ae-259...", "calls_24h": 2, "ok": 0, "err": 2, "error_rate": 1.0, "tokens_total_24h": 0}, {"provider": "codebuddy-intl", "model": "gpt-6-astra", "connection_id": "68a601ae-259...", "calls_24h": 2, "ok": 0, "err": 2, "error_rate": 1.0, "tokens_total_24h": 0}, {"provider": "codebuddy-intl", "model": "gpt-6-luna", "connection_id": "68a601ae-259...", "calls_24h": 2, "ok": 0, "err": 2, "error_rate": 1.0, "tokens_total_24h": 0}, {"provider": "codebuddy-intl", "model": "kimi-k2.6", "connection_id": "68a601ae-259...", "calls_24h": 2, "ok": 1, "err": 1, "error_rate": 0.5, "tokens_total_24h": 0}, {"provider": "agnes", "model": "agnes-2.0-flash", "connection_id": "701640f5-5a7...", "calls_24h": 297, "ok": 0, "err": 297, "error_rate": 1.0, "tokens_total_24h": 0}, {"provider": "agnes", "model": "connection-test", "connection_id": "701640f5-5a7...", "calls_24h": 33, "ok": 33, "err": 0, "error_rate": 0.0, "tokens_total_24h": 0}, {"provider": "freebuff", "model": "connection-test", "connection_id": "a24fcc69-253...", "calls_24h": 33, "ok": 33, "err": 0, "error_rate": 0.0, "tokens_total_24h": 0}, {"provider": "freebuff", "model": "crof/kimi-k3-eco", "connection_id": "a24fcc69-253...", "calls_24h": 1, "ok": 0, "err": 1, "error_rate": 1.0, "tokens_total_24h": 0}, {"provider": "freebuff", "model": "mimo/mimo-v2.5", "connection_id": "a24fcc69-253...", "calls_24h": 1, "ok": 0, "err": 1, "error_rate": 1.0, "tokens_total_24h": 0}, {"provider": "veoaifree-web", "model": "connection-test", "connection_id": "b99c5a37-a96...", "calls_24h": 33, "ok": 31, "err": 2, "error_rate": 0.0606, "tokens_total_24h": 0}, {"provider": "openrouter", "model": "aion-labs/aion-rp-llama-3.1-8b", "connection_id": "db2743d5-96c...", "calls_24h": 2, "ok": 0, "err": 2, "error_rate": 1.0, "tokens_total_24h": 0}, {"provider": "openrouter", "model": "baidu/ernie-5.5-flash-preview:free", "connection_id": "db2743d5-96c...", "calls_24h": 1, "ok": 0, "err": 1, "error_rate": 1.0, "tokens_total_24h": 0}, {"provider": "openrouter", "model": "connection-test", "connection_id": "db2743d5-96c...", "calls_24h": 33, "ok": 33, "err": 0, "error_rate": 0.0, "tokens_total_24h": 0}, {"provider": "openrouter", "model": "google/gemini-3-pro-image", "connection_id": "db2743d5-96c...", "calls_24h": 1, "ok": 0, "err": 1, "error_rate": 1.0, "tokens_total_24h": 0}, {"provider": "openrouter", "model": "google/gemma-4-26b-a4b-it:free", "connection_id": "db2743d5-96c...", "calls_24h": 1, "ok": 0, "err": 1, "error_rate": 1.0, "tokens_total_24h": 0}, {"provider": "openrouter", "model": "openrouter/auto", "connection_id": "db2743d5-96c...", "calls_24h": 81, "ok": 0, "err": 81, "error_rate": 1.0, "tokens_total_24h": 0}, {"provider": "openrouter", "model": "particle-ai/particle-1:free", "connection_id": "db2743d5-96c...", "calls_24h": 7, "ok": 0, "err": 7, "error_rate": 1.0, "tokens_total_24h": 0}, {"provider": "aihorde", "model": "connection-test", "connection_id": "e6ff4c8a-1d2...", "calls_24h": 33, "ok": 33, "err": 0, "error_rate": 0.0, "tokens_total_24h": 0}, {"provider": "codebuddy-intl", "model": "connection-test", "connection_id": "f6a4bde0-007...", "calls_24h": 33, "ok": 33, "err": 0, "error_rate": 0.0, "tokens_total_24h": 0}, {"provider": "codebuddy-intl", "model": "glm-5.2", "connection_id": "f6a4bde0-007...", "calls_24h": 1, "ok": 0, "err": 1, "error_rate": 1.0, "tokens_total_24h": 0}, {"provider": "codebuddy-intl", "model": "glm-5v-turbo", "connection_id": "f6a4bde0-007...", "calls_24h": 1, "ok": 0, "err": 1, "error_rate": 1.0, "tokens_total_24h": 0}, {"provider": "codebuddy-intl", "model": "gpt-5.3-codex", "connection_id": "f6a4bde0-007...", "calls_24h": 1, "ok": 0, "err": 1, "error_rate": 1.0, "tokens_total_24h": 0}, {"provider": "codebuddy-intl", "model": "gpt-5.6-luna", "connection_id": "f6a4bde0-007...", "calls_24h": 1, "ok": 0, "err": 1, "error_rate": 1.0, "tokens_total_24h": 0}, {"provider": "codebuddy-intl", "model": "gpt-5.6-terra", "connection_id": "f6a4bde0-007...", "calls_24h": 2, "ok": 0, "err": 2, "error_rate": 1.0, "tokens_total_24h": 0}, {"provider": "codebuddy-intl", "model": "gpt-6-astra", "connection_id": "f6a4bde0-007...", "calls_24h": 1, "ok": 0, "err": 1, "error_rate": 1.0, "tokens_total_24h": 0}, {"provider": "codebuddy-intl", "model": "gpt-6-luna", "connection_id": "f6a4bde0-007...", "calls_24h": 1, "ok": 0, "err": 1, "error_rate": 1.0, "tokens_total_24h": 0}, {"provider": "codebuddy-intl", "model": "kimi-k2.6", "connection_id": "f6a4bde0-007...", "calls_24h": 1, "ok": 0, "err": 1, "error_rate": 1.0, "tokens_total_24h": 0}, {"provider": "codebuddy-intl", "model": "kimi-k3", "connection_id": "f6a4bde0-007...", "calls_24h": 1, "ok": 0, "err": 1, "error_rate": 1.0, "tokens_total_24h": 0}, {"provider": "codebuddy-intl", "model": "minimax-m3", "connection_id": "f6a4bde0-007...", "calls_24h": 1, "ok": 0, "err": 1, "error_rate": 1.0, "tokens_total_24h": 0}, {"provider": "kiro", "model": "connection-test", "connection_id": "ff531976-200...", "calls_24h": 25, "ok": 25, "err": 0, "error_rate": 0.0, "tokens_total_24h": 0}, {"provider": "cloudflare-playground", "model": "aisingapore/gemma-sea-lion-v4-27b-it", "connection_id": "noauth...", "calls_24h": 3, "ok": 0, "err": 3, "error_rate": 1.0, "tokens_total_24h": 0}, {"provider": "cloudflare-playground", "model": "deepseek-ai/deepseek-v4-flash-0731", "connection_id": "noauth...", "calls_24h": 3, "ok": 0, "err": 3, "error_rate": 1.0, "tokens_total_24h": 0}, {"provider": "cloudflare-playground", "model": "deepseek-ai/deepseek-v4-pro-0813", "connection_id": "noauth...", "calls_24h": 7, "ok": 0, "err": 7, "error_rate": 1.0, "tokens_total_24h": 0}, {"provider": "cloudflare-playground", "model": "google/gemma-4-26b-a4b-it", "connection_id": "noauth...", "calls_24h": 8, "ok": 0, "err": 8, "error_rate": 1.0, "tokens_total_24h": 0}, {"provider": "cloudflare-playground", "model": "ibm-granite/granite-4.0-h-micro", "connection_id": "noauth...", "calls_24h": 3, "ok": 0, "err": 3, "error_rate": 1.0, "tokens_total_24h": 0}, {"provider": "cloudflare-playground", "model": "meta-llama/llama-3.3-70b-instruct-fp8-fast", "connection_id": "noauth...", "calls_24h": 7, "ok": 0, "err": 7, "error_rate": 1.0, "tokens_total_24h": 0}, {"provider": "cloudflare-playground", "model": "meta/llama-3.1-8b-instruct-fp8", "connection_id": "noauth...", "calls_24h": 3, "ok": 0, "err": 3, "error_rate": 1.0, "tokens_total_24h": 0}, {"provider": "cloudflare-playground", "model": "meta/llama-4-scout-17b-16e-instruct", "connection_id": "noauth...", "calls_24h": 3, "ok": 0, "err": 3, "error_rate": 1.0, "tokens_total_24h": 0}, {"provider": "cloudflare-playground", "model": "nvidia/nemotron-3-120b-a12b", "connection_id": "noauth...", "calls_24h": 3, "ok": 0, "err": 3, "error_rate": 1.0, "tokens_total_24h": 0}, {"provider": "cloudflare-playground", "model": "openai/gpt-oss-120b", "connection_id": "noauth...", "calls_24h": 35, "ok": 0, "err": 35, "error_rate": 1.0, "tokens_total_24h": 0}, {"provider": "cloudflare-playground", "model": "openai/gpt-oss-20b", "connection_id": "noauth...", "calls_24h": 36, "ok": 0, "err": 36, "error_rate": 1.0, "tokens_total_24h": 0}, {"provider": "cloudflare-playground", "model": "qwen/qwen2.5-coder-32b-instruct", "connection_id": "noauth...", "calls_24h": 7, "ok": 0, "err": 7, "error_rate": 1.0, "tokens_total_24h": 0}, {"provider": "cloudflare-playground", "model": "qwen/qwen3-30b-a3b-fp8", "connection_id": "noauth...", "calls_24h": 3, "ok": 0, "err": 3, "error_rate": 1.0, "tokens_total_24h": 0}, {"provider": "cloudflare-playground", "model": "qwen/qwq-32b", "connection_id": "noauth...", "calls_24h": 3, "ok": 0, "err": 3, "error_rate": 1.0, "tokens_total_24h": 0}, {"provider": "uncloseai", "model": "turboderp/Qwen3.8-27B-exl3", "connection_id": "noauth...", "calls_24h": 2, "ok": 0, "err": 2, "error_rate": 1.0, "tokens_total_24h": 0}, {"provider": "cloudflare-playground", "model": "zai-org/glm-4.7-flash", "connection_id": "noauth...", "calls_24h": 3, "ok": 0, "err": 3, "error_rate": 1.0, "tokens_total_24h": 0}], "notes": "Backfill from call_logs last 24h. tokens_used = sum(tokens_in+tokens_out) per (connection_id, model) over window. Idempotent UPSERT."}, "quota_router": {"generated_at": "2026-12-11T14:58:36Z", "providers": [{"provider": "aihorde", "active": true, "route_score": 100.0, "status": "route", "quota_remaining_pct": null, "quota_exhausted": false, "quota_reset_at": null, "error_rate_24h": 0.0, "calls_24h": 34, "backoff_level": 0, "avg_latency_ms": 29, "rank": 1}, {"provider": "auggie", "active": false, "route_score": 100.0, "status": "inactive", "quota_remaining_pct": null, "quota_exhausted": false, "quota_reset_at": null, "error_rate_24h": 0.0, "calls_24h": 0, "backoff_level": 0, "avg_latency_ms": 0, "rank": 2}, {"provider": "kimi-coding", "active": false, "route_score": 100.0, "status": "inactive", "quota_remaining_pct": null, "quota_exhausted": false, "quota_reset_at": null, "error_rate_24h": 0.0, "calls_24h": 0, "backoff_level": 0, "avg_latency_ms": 0, "rank": 3}, {"provider": "zcode", "active": false, "route_score": 100.0, "status": "inactive", "quota_remaining_pct": null, "quota_exhausted": false, "quota_reset_at": null, "error_rate_24h": 0.0, "calls_24h": 0, "backoff_level": 0, "avg_latency_ms": 0, "rank": 4}, {"provider": "freebuff", "active": true, "route_score": 98.3, "status": "route", "quota_remaining_pct": null, "quota_exhausted": false, "quota_reset_at": null, "error_rate_24h": 0.0556, "calls_24h": 36, "backoff_level": 0, "avg_latency_ms": 216, "rank": 5}, {"provider": "anyapi", "active": true, "route_score": 98.2, "status": "route", "quota_remaining_pct": null, "quota_exhausted": false, "quota_reset_at": null, "error_rate_24h": 0.0588, "calls_24h": 34, "backoff_level": 0, "avg_latency_ms": 5331, "rank": 6}, {"provider": "veoaifree-web", "active": true, "route_score": 98.2, "status": "route", "quota_remaining_pct": null, "quota_exhausted": false, "quota_reset_at": null, "error_rate_24h": 0.0588, "calls_24h": 34, "backoff_level": 0, "avg_latency_ms": 7945, "rank": 7}, {"provider": "agnes", "active": true, "route_score": 86.7, "status": "route", "quota_remaining_pct": null, "quota_exhausted": false, "quota_reset_at": null, "error_rate_24h": 0.4441, "calls_24h": 1342, "backoff_level": 0, "avg_latency_ms": 9372, "rank": 8}, {"provider": "openrouter", "active": true, "route_score": 86.0, "status": "route", "quota_remaining_pct": 100.0, "quota_exhausted": false, "quota_reset_at": "2026-12-02T00:00:00.000Z", "error_rate_24h": 0.4669, "calls_24h": 257, "backoff_level": 0, "avg_latency_ms": 8821, "rank": 9}, {"provider": "cohere", "active": true, "route_score": 83.6, "status": "route", "quota_remaining_pct": null, "quota_exhausted": false, "quota_reset_at": null, "error_rate_24h": 0.5479, "calls_24h": 73, "backoff_level": 0, "avg_latency_ms": 2943, "rank": 10}, {"provider": "minimax-code", "active": true, "route_score": 70.0, "status": "fallback", "quota_remaining_pct": null, "quota_exhausted": false, "quota_reset_at": null, "error_rate_24h": 1.0, "calls_24h": 33, "backoff_level": 0, "avg_latency_ms": 46, "rank": 11}, {"provider": "codebuddy-intl", "active": true, "route_score": 54.1, "status": "exhausted", "quota_remaining_pct": 55.0, "quota_exhausted": true, "quota_reset_at": "2026-12-09T05:29:12.000Z", "error_rate_24h": 0.1963, "calls_24h": 107, "backoff_level": 0, "avg_latency_ms": 610, "rank": 12}, {"provider": "kiro", "active": true, "route_score": 43.2, "status": "exhausted", "quota_remaining_pct": 26.0, "quota_exhausted": true, "quota_reset_at": "2027-01-01T00:00:00.000Z", "error_rate_24h": 0.5593, "calls_24h": 59, "backoff_level": 0, "avg_latency_ms": 66, "rank": 13}], "summary": {"total_providers": 13, "routable": 8, "exhausted": 2, "avoid": 0, "inactive": 3, "primary_recommendation": "aihorde"}}, "exhaustion": {"generated_at": "2026-12-11T15:21:15Z", "providers": [{"provider": "kiro", "tokens_used_24h": 0, "usage_rate_per_hour": 0.0, "remaining_pct": 0.0, "is_exhausted": true, "next_reset_at": 1798761600000, "predicted_exhausted_at": 1797002475834, "pre_warm": true, "basis": "exhausted (hard)"}, {"provider": "codebuddy-intl", "tokens_used_24h": 198238, "usage_rate_per_hour": 8259.9, "remaining_pct": 55.0, "is_exhausted": false, "next_reset_at": 1797540754000, "predicted_exhausted_at": 1797108075446, "pre_warm": false, "basis": "extrapolated (limit~440528 tokens, rate 8260/h)"}, {"provider": "agnes", "tokens_used_24h": 63312229, "usage_rate_per_hour": 2638009.5, "remaining_pct": null, "is_exhausted": false, "next_reset_at": null, "predicted_exhausted_at": null, "pre_warm": false, "basis": "no usage data; using reset_at"}, {"provider": "aihorde", "tokens_used_24h": 0, "usage_rate_per_hour": 0.0, "remaining_pct": null, "is_exhausted": false, "next_reset_at": null, "predicted_exhausted_at": null, "pre_warm": false, "basis": "no usage data; using reset_at"}, {"provider": "anyapi", "tokens_used_24h": 0, "usage_rate_per_hour": 0.0, "remaining_pct": null, "is_exhausted": false, "next_reset_at": null, "predicted_exhausted_at": null, "pre_warm": false, "basis": "no usage data; using reset_at"}, {"provider": "auggie", "tokens_used_24h": 0, "usage_rate_per_hour": 0.0, "remaining_pct": null, "is_exhausted": false, "next_reset_at": null, "predicted_exhausted_at": null, "pre_warm": false, "basis": "no usage data; using reset_at"}, {"provider": "cohere", "tokens_used_24h": 0, "usage_rate_per_hour": 0.0, "remaining_pct": null, "is_exhausted": false, "next_reset_at": null, "predicted_exhausted_at": null, "pre_warm": false, "basis": "no usage data; using reset_at"}, {"provider": "freebuff", "tokens_used_24h": 0, "usage_rate_per_hour": 0.0, "remaining_pct": null, "is_exhausted": false, "next_reset_at": null, "predicted_exhausted_at": null, "pre_warm": false, "basis": "no usage data; using reset_at"}, {"provider": "kimi-coding", "tokens_used_24h": 0, "usage_rate_per_hour": 0.0, "remaining_pct": null, "is_exhausted": false, "next_reset_at": null, "predicted_exhausted_at": null, "pre_warm": false, "basis": "no usage data; using reset_at"}, {"provider": "minimax-code", "tokens_used_24h": 0, "usage_rate_per_hour": 0.0, "remaining_pct": null, "is_exhausted": false, "next_reset_at": null, "predicted_exhausted_at": null, "pre_warm": false, "basis": "no usage data; using reset_at"}, {"provider": "openrouter", "tokens_used_24h": 6115613, "usage_rate_per_hour": 254817.2, "remaining_pct": 100.0, "is_exhausted": false, "next_reset_at": null, "predicted_exhausted_at": null, "pre_warm": false, "basis": "no usable extrapolation; using reset_at"}, {"provider": "veoaifree-web", "tokens_used_24h": 0, "usage_rate_per_hour": 0.0, "remaining_pct": null, "is_exhausted": false, "next_reset_at": null, "predicted_exhausted_at": null, "pre_warm": false, "basis": "no usage data; using reset_at"}, {"provider": "zcode", "tokens_used_24h": 0, "usage_rate_per_hour": 0.0, "remaining_pct": null, "is_exhausted": false, "next_reset_at": null, "predicted_exhausted_at": null, "pre_warm": false, "basis": "no usage data; using reset_at"}], "summary": {"total": 13, "exhausted": 1, "pre_warm_required": ["kiro"], "now": "2026-12-11T15:21:15Z"}}, "ide_plan": {"generated_at": "2026-12-11T16:47:20Z", "purpose": "Master idea plan: satu tempat semua ide (scanned + roadmap + discovered) supaya tidak hilang. Update tiap kali diskusi menghasilkan ide baru (add ke 'discovered' dengan id D-xx).", "summary": {"active": 12, "planned": 4, "discovered": 10, "implemented": 6, "rejected": 2, "parked": 1}, "discovered": [{"id": "D-01", "title": "OFM: adopt live upstream model sync (Zen OpenCode + Kilo pool)", "url": "https://github.com/Ebony-Vinyl/dsh-our-free-model", "notes": "OFM kita (:18902) sudah pakai plugin ini. Adopt patterns: (1) selector hanya broadcast model AVAILABLE (uji dulu, hapus yang 'Model is unavailable'/404, simpan alasannya di settings), (2) 429/quota JANGAN dianggap reject model, (3) thinking strength via parameter `reasoning` real (Off/Low/Med/High, default High) — bukan prompt hack, (4) local forward port OpenAI-compatible. Cek: model list kita di settings.json masih static snapshot? Kalau iya, upgrade ke live-sync.", "status": "discovered", "priority": "high", "source": "chat 2026-12-11"}, {"id": "D-02", "title": "Turnitout patterns → novel-humanizer upgrade", "url": "https://github.com/AhmadHassan-BTed/Turnitout-Humanizer", "notes": "Approach deterministik (zero LLM): 16-stage transform pipeline + placeholder masking (protect em-dash KEEPER kita saat rewrite) + ZipPy entropy metric (zlib/lzma perplexity) untuk UKUR hasil humanize. Implement: entropy_check() sebelum/sesudah + masking layer ke skill novel-humanizer. Engine-nya sendiri server-side (repo cuma docs/UI) — adaptasi polanya, bukan fork.", "status": "discovered", "priority": "medium", "source": "chat 2026-12-11"}, {"id": "D-03", "title": "Quota-Aware Router → integrate OFM combos", "url": "local", "notes": "quota_router.py (Fase 1-2 done) menghasilkan ranking aihorde>freebuff>anyapi>veoaifree>agnes>openrouter. Integrasi: rekomendasi masuk ke combo config OFM (settings.json) sebagai urutan fallback — R-GW-05.", "status": "active", "priority": "high", "source": "optimizer idea #3"}, {"id": "D-04", "title": "HyperFrames (HeyGen) → upgrade tike-video pipeline", "url": "https://github.com/heygen-com/hyperframes", "notes": "Open-source AI video editor (Apache 2.0): HTML/CSS/JS+media → deterministic MP4, built for agents, no React. CLI: npx skills add heygen-com/hyperframes / `hyperframes` CLI. Relevan ke skill tike-video (sekarang ffmpeg Ken Burns offline). Upgrade: text hierarchy + captions + transitions lebih kaya, edit per-frame via agent, deterministik (reproducible). Cek: butuh Node >=22.19 + npm. Mode lokal vs Studio (Studio butuh HeyGen account + credits; CLI lokal = OSS core gratis). RENDER DONE: /root/hf-test/my-video/renders/my-video_2026-12-12_10-52-22.mp4 (218KB, h264 portrait 1080x1920, 8s). ROOT CAUSE stall = GSAP timeline (headless capture stall). FIX: composition static (no GSAP), CSS-only, bg gradient lokal. HyperFrames keys visibility off data-start/data-duration — works without GSAP. Chromium: HYPERFRAMES_BROWSER_PATH=/root/.cache/ms-playwright/chromium-1255. Render ~105s per 8s video. Pola utk tike-video upgrade: HTML composition -> hyperframes render -> MP4, deterministic.", "status": "implemented", "priority": "medium", "source": "chat 2026-12-11", "executable": "Y - rendered MP4 verified (h264 1080x1920 8s)"}, {"id": "D-05", "title": "Agent-Reach: ordered-fallback internet channel pattern", "url": "https://github.com/Panniantong/Agent-Reach", "notes": "Multi-channel internet access (X, Reddit, YouTube, GitHub, XiaoHongShu, V2EX, Bilibili). Design pattern layak diadopsi: (1) tiap platform = ordered list tools (primary + fallbacks), (2) state terpusat di ~/.agent-reach/ (easy upgrade/uninstall), (3) CLI `agent-reach <channel> <action> [args]`, (4) install via uv, JANGAN PyPI (nama sama project beda), (5) never paste keys in chat (run `agent-reach configure`). ENV KITA = no internet (proxy localhost) — jadi Agent-Reach utk eksekutor dgn akses internet langsung, TIDAK di env ini. Yang diadopsi ke skill kita: pola ordered-fallback tools + centralized state dir + 'reuse login, never ask password' untuk browser tools.", "status": "discovered", "priority": "medium", "source": "chat 2026-12-11"}, {"id": "D-06", "title": "planning-with-files (PWF): 3-file markdown plan + per-turn re-injection + completion gate", "source": "https://github.com/OthmanAdi/planning-with-files", "notes": "Shell, 28.5k stars, MIT. Pola: task_plan.md + findings.md + progress.md yang survive /clear & compaction. Per-turn re-injection anti context-rot. Deterministic completion gate (bukan 'done' tapi 'gate passed'). Install: npm / npx skills. Pola worth-adopt: enhancement ke IDE-PLAN.json (tambah re-injection + gate) atau skill 'structured-tracker' upgrade.", "executable": "Y (install gampang), tapi pola-nya yang di-adopt, bukan tool-nya", "status": "discovered", "priority": "medium", "adopted_into": "IDE-PLAN enhancement / structured-tracker skill"}, {"id": "D-09", "title": "ponytail: 'lazy senior dev' heuristic — 1 baris kalau bisa, jangan over-engineer", "source": "https://github.com/DietrichGebert/ponytail", "notes": "JS, 209k stars, MIT. Mindset: best code = code you never wrote. Kalau solusi 1 baris cukup, jangan bikin 50. Cocok buat code review / optimasi skill coding kita. Install: npm @dietrichgebert/ponytail, works with 20 agents. Bukan tool langsung, lebih ke heuristic/mindset untuk coding tasks.", "executable": "Y (npm install), tapi nilai di heuristic-nya bukan tool-nya", "status": "discovered", "priority": "low", "adopted_into": "clean-code / pragmatic-programmer skill enhancement"}, {"id": "D-10", "title": "hermes-agent-mission-control (Hermy HQ): dashboard mission-control via Postgres message bus", "source": "https://github.com/sharbelxyz/hermes-agent-mission-control", "notes": "Next.js 16 + React 19 + Prisma + Postgres + Tailwind v4. 498 stars. Cockpit: dispatch work, review plans, approve side effects, browse memory, watch agent run. Message bus via Postgres shared DB. Template (bukan hosted product). Need: Postgres + env vars setup. Enhancement dari kanban 8081 kita — tambah approve/gate + memory browsing. Heavy setup, high effort.", "executable": "Y tapi ribet (Postgres + Next.js + Prisma)", "status": "discovered", "priority": "low", "adopted_into": "kanban 8081 enhancement / ops-dashboard"}, {"id": "D-11", "title": "replica-skill: 11 skills clone app (recon→plan→build→test→brand→deploy, clean-room)", "source": "https://github.com/Jakeschincariol/replica-skill", "notes": "Python, 12k stars, MIT. 11 Claude skills: reverse-engineer app, rebuild features/flows (bukan code), test, fix user complaints, brand, deploy. Clean-room style. Install: git clone + cp ke .claude/skills/. Niche: buat clone app cepat. Bukan untuk ekosistem novel/gateway kita, tapi pola 'recon→build→test→brand' bisa di-adopt buat project rebuild. INSTALL: 11 skill copied to /root/.hermes/skills/replica-* (shared). Python tools verified: contrast.py (WCAG), parity.py (feature score), imgdiff.py, sweep.py, reviews.py, listing.py - all stdlib-only (zlib/struct/csv/json), exit 0. Format SKILL.md compatible with Hermes. Pipeline: recon->architect->design->build->backend->test->diff->entrepreneur->brand->launch->deploy.", "executable": "Y - installed & verified", "status": "implemented", "priority": "low", "adopted_into": "repaint workflow / rebuild app template"}, {"id": "D-13", "title": "scientific-agent-skills (K-Dense-AI): 177 skill validasi + 100+ DB ilmiah (biologi/kimia/kedokteran)", "source": "https://github.com/K-Dense-AI/scientific-agent-skills", "notes": "Python, 60.3k stars, MIT, v2.72.0. 177 skill (anndata, astropy, biopython, bioservices, dsb, ds...) + 100+ DB. Standard Agent Skills. 250k scientists. Relevan untuk novel: validasi riset (skill novel-deep-audit) / botanical Nusantara (Alkemis critic) / fact-check. Install: pip / copy skills. High volume, niche (scientific).", "executable": "Y (pip + copy, tapi 177 skill = pilih yang relevan saja)", "status": "discovered", "priority": "medium", "adopted_into": "novel-deep-audit fact-check / Alkemis botanical / research pipeline"}], "active": [{"title": "Local tiny router LLM (1B params) for smart model selection", "description": "Run a tiny model locally that picks the best provider/model based on prompt type, cost, latency history.", "impact": "high", "effort": "high", "category": "cost+performance", "radical": true, "added_at": "2026-11-28T09:40:13.895339Z", "scan_id": "opt-1795858813", "status": "active", "source": "optimizer-backlog"}, {"title": "Service Discovery / Config-Driven Endpoints", "description": "13 hardcoded localhost URLs. Replace with service registry (Consul/etcd) or central config. Enable multi-host, zero-config deploy.", "impact": "high", "effort": "high", "category": "architecture", "radical": true, "added_at": "2026-11-28T09:44:17.769Z", "source": "optimizer-backlog", "status": "active"}, {"title": "Provider-Agnostic Model Capability Matrix", "description": "Auto-benchmark all models on: coding, reasoning, creative, speed, cost. Route based on task fingerprint. Continuous eval via synthetic prompts.", "impact": "high", "effort": "high", "category": "performance+cost", "radical": true, "added_at": "2026-11-28T09:44:17.769Z", "source": "optimizer-backlog", "status": "active"}, {"title": "Declarative Skill Composition (YAML → Graph)", "description": "Skills as DAG nodes. Define workflows in YAML. Engine handles parallelization, caching, retry, observability. Like Airflow but for LLM agents.", "impact": "high", "effort": "very high", "category": "dx+architecture", "radical": true, "added_at": "2026-11-28T09:44:17.769Z", "source": "optimizer-backlog", "status": "active"}, {"title": "Event-Driven Hermes (Webhooks > Polling)", "description": "Providers push completions via webhook. Hermes becomes event consumer. Zero polling latency. Works with any provider supporting callbacks.", "impact": "high", "effort": "very high", "category": "architecture", "radical": true, "added_at": "2026-11-28T09:44:17.769Z", "source": "optimizer-backlog", "status": "active"}, {"title": "In-process scheduler replacing system cron", "description": "APScheduler or custom async scheduler inside Hermes. Zero fork overhead, job dependencies, better observability.", "impact": "medium", "effort": "medium", "category": "architecture", "radical": true, "added_at": "2026-11-28T09:40:13.895437Z", "scan_id": "opt-1795858813", "status": "active", "source": "optimizer-backlog"}, {"title": "Git-backed config with semantic merge", "description": "Config as Git repo. Changes via PR, semantic merge for YAML, full audit trail, branch per environment.", "impact": "medium", "effort": "high", "category": "dx", "radical": true, "added_at": "2026-11-28T09:40:13.895480Z", "scan_id": "opt-1795858813", "status": "active", "source": "optimizer-backlog"}, {"title": "Break Circular/Heavy Dependencies", "description": "Module 'pip' imported 126 times. Consider: interface segregation, dependency inversion, or split into submodules.", "impact": "medium", "effort": "high", "category": "architecture", "radical": false, "added_at": "2026-11-28T09:44:17.769Z", "source": "optimizer-backlog", "status": "active"}, {"title": "Quota-Aware Model Router", "description": "Track per-provider quota in real-time. Route requests to providers with remaining quota. Predict exhaustion, pre-warm alternatives.", "impact": "very high", "effort": "high", "category": "cost+performance", "radical": true, "added_at": "2026-11-28T09:44:17.769Z", "source": "optimizer-backlog", "status": "active"}, {"id": "D-07", "title": "gbrain: shared cited memory over Markdown via PGLite knowledge graph (MCP/CLI)", "source": "https://github.com/garrytan/gbrain", "notes": "TS, 34.2k stars, MIT. Save decision di satu agent, retrieve di agent lain via MCP/CLI. PGLite lokal (keyword search + typed graph dari frontmatter+wikilink). Upgrade langsung dari MEMORY.md kita: dari flat markdown jadi graph + citation. Self-host (PGLite) atau hosted gbrain.io. Need: Node + PGLite setup + MCP config. High-effort tapi high-value.", "executable": "Y (self-host PGLite, Node ada), tapi setup ribet (PGLite + MCP)", "status": "active", "priority": "high", "adopted_into": "MEMORY.md upgrade / AKM integration"}, {"id": "D-08", "title": "i-have-adhd: answer-first output format (ADHD-friendly, no buried answers)", "source": "https://github.com/Ayghri/i-have-adhd", "notes": "Python, 66.1k stars, MIT. Skill style: output ringkas, answer di depan, tanpa verbose preamble. Ada README.id.md (Bahasa Indonesia). Low-effort adopt: langsung jadi convention output di skill kita (cocok sama gaya terse/telegrafis user). Bisa copy pola-nya tanpa install tool-nya.", "executable": "Y (skill Python, install gampang, atau copy pola ke skill kita)", "status": "active", "priority": "medium", "adopted_into": "skill output convention / preference-style"}, {"id": "D-12", "title": "diagram-design (cathrynlavery): 54 diagram editoral HTML+SVG self-contained, no Mermaid-slop", "source": "https://github.com/cathrynlavery/diagram-design", "notes": "HTML, 81.6k stars, MIT. 1 skill (skills/diagram-design/) + prompts + scripts. Draw diagram jadi 1 file HTML+SVG brand-ready, no shadow. Cocok untuk visualisasi arsitektur tim / pipeline novel / gateway router (gantikan diagram teks). Install: npx/copy skill, works with 7 agents. High visual value, low effort. INSTALL: cloned /root/diagram-design/ + skill copied to /root/.hermes/skills/diagram-design (SKILL.md v2.6 + assets + references + scripts, 54 diagram types HTML/SVG self-contained). Style guide gate: default skin paper #f5f5f5 ink #2d3142 accent #bf4520, customizable per project via .diagram-design marker. Ready to use: buat diagram arsitektur tim, pipeline novel, gateway router, kanban ops dashboard.", "executable": "Y - installed & verified", "status": "implemented", "priority": "high", "adopted_into": "ops-dashboard / GATEWAY-ROUTER-WIKI visual / kanban-mods diagram"}], "planned": [{"id": "R-GW-04", "title": "Circuit breaker per provider", "description": "Trip breaker saat provider error berulang (3x 5xx dalam 5 menit) → exclude sementara dari routing.", "impact": "high", "effort": "medium", "category": "reliability", "status": "planned", "source": "gateway-router-wiki"}, {"id": "R-GW-05", "title": "Auto-reorder combos dari route score", "description": "Terapkan ranking quota_router.py ke fallback chain combos. Dry-run dulu + rollback aman (config git-backed).", "impact": "high", "effort": "medium", "category": "routing", "status": "planned", "source": "gateway-router-wiki"}, {"id": "R-GW-06", "title": "Alert Telegram proaktif (degradasi provider)", "description": "Push notifikasi saat provider degradasi dari call_logs 24h, bukan cron pasif. Chat 6846685643.", "impact": "medium", "effort": "low", "category": "observability", "status": "planned", "source": "gateway-router-wiki"}, {"id": "R-GW-07", "title": "Dry-run + rollback auto (config git-backed)", "description": "Uji routing baru di dry-run; rollback otomatis jika metrik meleset. Git as source of truth.", "impact": "high", "effort": "medium", "category": "safety", "status": "planned", "source": "gateway-router-wiki"}], "parked": [{"id": "R-GW-08", "title": "Self-tuning router (learning rate + A/B)", "description": "Tuning prediksi exhaustion; bandingkan route score vs hasil aktual (A/B).", "impact": "low", "effort": "very high", "category": "cost+performance", "status": "parked", "source": "gateway-router-wiki"}], "implemented": [{"title": "Convert agent cron jobs to no_agent scripts", "implemented_at": "2026-12-11T12:38:32.346206+00:00", "note": "11/14 cron jobs already no_agent. fb1fb65dca9d + 82940df0459c = LLM jobs (keep agent mode)"}, {"title": "Unified SSE/JSON parser as WASM module", "implemented_at": "2026-12-11T14:19:02.188093+00:00", "commit": "$(git log --oneline -1 | awk '{print $1}')", "scan_id": "opt-rescue-xendeep", "note": "Rescue: Zork died read-only, Xendeep executed directly"}, {"title": "Unified Error Handling Middleware", "implemented_at": "2026-12-11T14:19:02.188093+00:00", "commit": "$(git log --oneline -1 | awk '{print $1}')", "scan_id": "opt-rescue-xendeep", "note": "Rescue: Zork died read-only, Xendeep executed directly"}, {"title": "Shared JSON/SSE Parser Library", "implemented_at": "2026-12-11T14:19:02.188093+00:00", "commit": "$(git log --oneline -1 | awk '{print $1}')", "scan_id": "opt-rescue-xendeep", "note": "Rescue: Zork died read-only, Xendeep executed directly"}, {"title": "Provider Health Scoring & Auto-Rotation", "implemented_at": "2026-12-11T14:19:02.188093+00:00", "commit": "$(git log --oneline -1 | awk '{print $1}')", "scan_id": "opt-rescue-xendeep", "note": "Rescue: Zork died read-only, Xendeep executed directly"}, {"title": "Semantic Context Compression via Local Embeddings", "implemented_at": "2026-12-11T14:47:12.709330+00:00", "commit": "semantic_index.py", "note": "FTS5+hashed-vector, stdlib zero-dep, 43% saved on demo. Optional real-embedder hook."}], "rejected": [{"title": "Replace 9router polling with gRPC streaming", "reason": "Out of scope / very high effort / upstream blocker (OmniRoute HTTP-only)", "rejected_at": "2026-12-11T12:39:14.314007+00:00"}, {"title": "Hermes as a Library, Not a Process", "reason": "Out of scope / very high effort / upstream blocker (OmniRoute HTTP-only)", "rejected_at": "2026-12-11T12:39:14.314007+00:00"}], "protocol": {"add_idea": "Add entry ke 'discovered' (id D-nn, url, notes, status=discovered, priority). Setelah di-prioritaskan mastermind → pindah ke active/planned.", "close_idea": "Pindah ke implemented (dengan commit sha) atau rejected (dengan reason) — jangan hapus.", "review_cadence": "Nightly optimizer sync sudah report; review IDE-PLAN tiap ada ide baru + mingguan."}}, "cron_jobs": [{"id": "b39f19ff83c6", "name": "model-catalog-watcher", "prompt": "", "skills": [], "skill": null, "model": null, "provider": null, "provider_snapshot": null, "model_snapshot": null, "base_url": null, "script": "model_watcher.py", "no_agent": true, "context_from": null, "schedule": {"kind": "cron", "expr": "0 8 * * *", "display": "0 8 * * *"}, "schedule_display": "0 8 * * *", "repeat": {"times": null, "completed": 12}, "enabled": true, "state": "scheduled", "paused_at": null, "paused_reason": null, "created_at": "2026-11-27T14:41:58.082620+00:00", "next_run_at": "2026-12-13T08:00:00+00:00", "last_run_at": "2026-12-12T09:18:36.678143+00:00", "last_status": "ok", "last_error": null, "last_delivery_error": null, "deliver": "telegram:6846685643", "origin": null, "enabled_toolsets": null, "workdir": null, "fire_claim": null}, {"id": "c8a8ca909b82", "name": "9router-daemon", "prompt": "/root/.9router/daemon.sh", "skills": [], "skill": null, "model": "agnes/agnes-3.0-flash", "provider": "custom", "provider_snapshot": null, "model_snapshot": null, "base_url": null, "script": "9router_daemon.sh", "no_agent": true, "context_from": null, "schedule": {"kind": "interval", "minutes": 1, "display": "every 1m"}, "schedule_display": "every 1m", "repeat": {"times": null, "completed": 1174}, "enabled": false, "state": "paused", "paused_at": "2026-12-01T13:11:47.594907+00:00", "paused_reason": null, "created_at": "2026-11-27T20:27:30.542837+00:00", "next_run_at": "2026-11-30T23:51:34.921299+00:00", "last_run_at": "2026-11-30T23:50:34.921299+00:00", "last_status": "error", "last_error": "Blocked: script path resolves outside the scripts directory (/root/.hermes/profiles/xendeep/scripts): '9router_daemon.sh'", "last_delivery_error": null, "deliver": "local", "origin": null, "enabled_toolsets": null, "workdir": null, "fire_claim": null}, {"id": "54b6f224aeca", "name": "content-creator-daemon", "prompt": "python3 /root/content-automation/generate.py", "skills": [], "skill": null, "model": null, "provider": null, "provider_snapshot": null, "model_snapshot": null, "base_url": null, "script": "content_creator.py", "no_agent": true, "context_from": null, "schedule": {"kind": "interval", "minutes": 60, "display": "every 60m"}, "schedule_display": "every 60m", "repeat": {"times": null, "completed": 118}, "enabled": true, "state": "scheduled", "paused_at": null, "paused_reason": null, "created_at": "2026-11-27T20:36:38.051921+00:00", "next_run_at": "2026-12-12T12:20:08.701002+00:00", "last_run_at": "2026-12-12T11:20:08.701002+00:00", "last_status": "ok", "last_error": null, "last_delivery_error": null, "deliver": "local", "origin": null, "enabled_toolsets": null, "workdir": null, "fire_claim": null}, {"id": "ee5953c86e59", "name": "gateway-watchdog", "prompt": "if ! pgrep -f 9router >/dev/null; then\n  echo \"ALARM: 9router DOWN at $(date)\" >> /root/.9router/watchdog.log\n  nohup /root/.nvm/versions/node/v26.13.1/bin/9router >> /root/.9router/watchdog.log 2>&1 &\n  echo \"RESTARTED at $(date)\" >> /root/.9router/watchdog.log\nfi", "skills": [], "skill": null, "model": "agnes/agnes-3.0-flash", "provider": "custom", "provider_snapshot": null, "model_snapshot": null, "base_url": null, "script": "gateway_watchdog.sh", "no_agent": true, "context_from": null, "schedule": {"kind": "interval", "minutes": 3, "display": "every 3m"}, "schedule_display": "every 3m", "repeat": {"times": null, "completed": 1245}, "enabled": true, "state": "scheduled", "paused_at": null, "paused_reason": null, "created_at": "2026-11-27T20:57:55.579265+00:00", "next_run_at": "2026-12-12T11:25:11.871902+00:00", "last_run_at": "2026-12-12T11:22:11.871902+00:00", "last_status": "ok", "last_error": null, "last_delivery_error": null, "deliver": "telegram:6846685643", "origin": null, "enabled_toolsets": null, "workdir": null, "fire_claim": null}, {"id": "fb1fb65dca9d", "name": "novel-dewan-kritikus-generator", "prompt": "Bertindaklah sebagai Xendeep (Mastermind) bersama Dewan Kritikus (Bao: analitik/sarkas, Yan: serius/detail, Tutu: kocak/Xianxia addict). Lanjutkan penulisan draf Novel 'Bayang-Bayang Tanah Leluhur' bab berikutnya (Part 4) dengan memasukkan ulasan tajam dari ketiganya, lalu format hasilnya agar siap dikirim ke Telegram. Pastikan output padat dan langsung pada sasaran.", "skills": [], "skill": null, "model": "deepseek-v4.1-flash-1017", "provider": "custom", "provider_snapshot": null, "model_snapshot": null, "base_url": null, "script": null, "no_agent": false, "context_from": null, "schedule": {"kind": "cron", "expr": "0 9 * * *", "display": "0 9 * * *"}, "schedule_display": "0 9 * * *", "repeat": {"times": null, "completed": 15}, "enabled": true, "state": "scheduled", "paused_at": null, "paused_reason": null, "created_at": "2026-11-28T04:38:22.608726+00:00", "next_run_at": "2026-12-13T09:00:00+00:00", "last_run_at": "2026-12-12T09:19:35.600464+00:00", "last_status": "error", "last_error": "RuntimeError: HTTP 503: No available channel for model deepseek-v4.1-flash-1017 under group default (distributor) (request id: 202612120919327239417568268d9d61J0TRXQa)", "last_delivery_error": null, "deliver": "telegram:6846685643", "origin": null, "enabled_toolsets": null, "workdir": null, "fire_claim": null}, {"id": "5d3497eaa8e9", "name": "daily-token-report", "prompt": "Run ~/.hermes/scripts/report_9router.py and deliver output to Telegram.", "skills": [], "skill": null, "model": null, "provider": null, "provider_snapshot": null, "model_snapshot": null, "base_url": null, "script": "report_9router.py", "no_agent": true, "context_from": null, "schedule": {"kind": "interval", "minutes": 1440, "display": "every 1440m"}, "schedule_display": "every 1440m", "repeat": {"times": null, "completed": 8}, "enabled": true, "state": "scheduled", "paused_at": null, "paused_reason": null, "created_at": "2026-11-28T14:16:25.047066+00:00", "next_run_at": "2026-12-13T09:18:41.355846+00:00", "last_run_at": "2026-12-12T09:18:41.355846+00:00", "last_status": "ok", "last_error": null, "last_delivery_error": null, "deliver": "telegram:6846685643", "origin": null, "enabled_toolsets": null, "workdir": null, "fire_claim": null}, {"id": "a0e9c2f3b7d1", "name": "gw-watchdog-token-monitor", "prompt": "", "skills": [], "skill": null, "model": null, "provider": null, "provider_snapshot": null, "model_snapshot": null, "base_url": null, "script": "gw_watchdog.py", "no_agent": true, "context_from": null, "schedule": {"kind": "cron", "expr": "*/5 * * * *", "display": "*/5 * * * *"}, "schedule_display": "*/5 * * * *", "repeat": {"times": null, "completed": 452}, "enabled": true, "state": "scheduled", "paused_at": null, "paused_reason": null, "created_at": "2026-11-29T10:08:00.000000+00:00", "next_run_at": "2026-12-12T11:25:00+00:00", "last_run_at": "2026-12-12T11:20:29.574817+00:00", "last_status": "ok", "last_error": null, "last_delivery_error": null, "deliver": "local", "origin": null, "enabled_toolsets": null, "workdir": null, "fire_claim": null}, {"id": "59ca1d9d-10cf-4ba4-8e27-6554e32cd9c4", "name": "tier-model-monitor", "prompt": "", "skills": [], "skill": null, "model": null, "provider": null, "provider_snapshot": null, "model_snapshot": null, "base_url": null, "script": "tier_monitor.py", "no_agent": true, "context_from": null, "schedule": {"kind": "cron", "expr": "*/5 * * * *", "display": "*/5 * * * *"}, "schedule_display": "*/5 * * * *", "repeat": {"times": null, "completed": 168}, "enabled": false, "state": "paused", "paused_at": "2026-12-01T13:28:01.819447+00:00", "paused_reason": null, "created_at": "2026-11-29T16:30:00.000000+00:00", "next_run_at": "2026-12-01T13:15:00+00:00", "last_run_at": "2026-12-01T13:12:43.483349+00:00", "last_status": "error", "last_error": "Script exited with code 1\nstdout:\n2026-12-01 13:12:43 FAIL   model=combo-optimized latency=172.8ms error=Bad Request/", "last_delivery_error": null, "deliver": "local", "origin": null, "enabled_toolsets": null, "workdir": null, "fire_claim": null}, {"id": "1e4d7c9f2a8b", "name": "novel-workflow-orchestrator", "prompt": "Run the novel pipeline orchestrator for Next.js-style chapter workflow. Keeps state/pipeline_state.json consistent, runs 0001 -> reviewing -> reviewed -> prepublishing -> pub_ready, auto-groups three critics (Bao, Yan, Tutu), and prepublishes to pub/ with checksum. Safety (option 3): auto-apply only mechanical & safe fixes; deep semantic/content fixes go to needs_human and are NOT applied. If the state file is missing or inconsistent, log and exit cleanly.", "skills": [], "skill": null, "model": null, "provider": null, "provider_snapshot": null, "model_snapshot": null, "base_url": null, "script": "workflow_orchestrator.py", "no_agent": true, "context_from": null, "schedule": {"kind": "cron", "expr": "*/10 * * * *", "display": "*/10 * * * *"}, "schedule_display": "*/10 * * * *", "repeat": {"times": null, "completed": 82}, "enabled": false, "state": "paused", "paused_at": "2026-12-01T05:13:40.390150+00:00", "paused_reason": null, "created_at": "2026-11-29T17:50:00.000000+00:00", "next_run_at": "2026-12-01T00:00:00+00:00", "last_run_at": "2026-11-30T23:50:36.057168+00:00", "last_status": "ok", "last_error": null, "last_delivery_error": null, "deliver": "local", "origin": null, "enabled_toolsets": null, "workdir": null, "fire_claim": null}, {"id": "129e9ad53a4e", "name": "rezer-heartbeat-zork", "prompt": "", "skills": [], "skill": null, "model": null, "provider": null, "provider_snapshot": null, "model_snapshot": null, "base_url": null, "script": "rezer-heartbeat.sh", "no_agent": true, "context_from": null, "schedule": {"kind": "cron", "expr": "*/30 * * * *", "display": "*/30 * * * *"}, "schedule_display": "*/30 * * * *", "repeat": {"times": null, "completed": 61}, "enabled": true, "state": "scheduled", "paused_at": null, "paused_reason": null, "created_at": "2026-12-08T16:41:41.299469+00:00", "next_run_at": "2026-12-12T11:30:00+00:00", "last_run_at": "2026-12-12T11:02:11.155368+00:00", "last_status": "error", "last_error": "Script not found: /root/.hermes/profiles/xendeep/scripts/rezer-heartbeat.sh", "last_delivery_error": null, "deliver": "local", "origin": null, "enabled_toolsets": null, "workdir": null, "fire_claim": null}, {"id": "82940df0459c", "name": "novel-schedule-paralel", "prompt": "Jalankan pipeline novel paralel per-novel.\n\n1. Baca semua file jadwal di /root/novel/state/schedule/*.json\n2. Untuk tiap novel, cek track \"daily\" yang jamnya sudah lewat (bandingkan dengan jam sekarang UTC+7)\n3. Untuk tiap tahap yang belum selesai (progress < 100), spawn subagent paralel (max 3 concurrent)\n4. Tiap subagent:\n   - Baca file naskah part terbaru\n   - Jalankan tahap sesuai owner (pakai skill yang sesuai)\n   - Update progress via: curl -X POST http://localhost:8081/api/schedule -H \"Content-Type: application/json\" -d '{\"action\":\"progress\",\"novel\":\"<slug>\",\"tahap\":\"<tahap>\",\"progress\":<pct>,\"status\":\"<status>\"}'\n5. Kumpulkan hasil semua subagent\n6. Report ke user: \"📅 [HH:MM] Jadwal Novel — [novel A: 3/7 tahap] [novel B: 5/7 tahap] ... | Total: X tahap selesai\"\n\nPola OMH: paralel-first, satu task per invocation, evidence-based.\nJika semua tahap sudah 100%, report: \"✅ Semua jadwal novel hari ini selesai.\"", "skills": ["team-orchestration", "omh-patterns", "novel-review-pipeline", "role-sage-alkemis", "novel-rules-anti-sara"], "skill": "team-orchestration", "model": null, "provider": null, "provider_snapshot": "custom", "model_snapshot": "deepseek-v4.1-flash", "base_url": null, "script": null, "no_agent": false, "context_from": null, "schedule": {"kind": "cron", "expr": "0 6 * * *", "display": "0 6 * * *"}, "schedule_display": "0 6 * * *", "repeat": {"times": null, "completed": 1}, "enabled": true, "state": "scheduled", "paused_at": null, "paused_reason": null, "created_at": "2026-12-11T10:03:08.477773+00:00", "next_run_at": "2026-12-13T06:00:00+00:00", "last_run_at": "2026-12-12T09:19:45.468336+00:00", "last_status": "error", "last_error": "RuntimeError: HTTP 403: Insufficient user quota, remaining quota: ＄-0.000096 (request id: 202612120919434642333238268d9d619nghrLF)", "last_delivery_error": null, "deliver": "telegram:6846685643", "origin": null, "enabled_toolsets": ["terminal", "file", "delegation"], "workdir": null, "fire_claim": null}, {"id": "3b5d002308fd", "name": "optimizer-scan", "prompt": "", "skills": [], "skill": null, "model": null, "provider": null, "provider_snapshot": null, "model_snapshot": null, "base_url": null, "script": "python3 /root/.hermes/profiles/optimizer/scripts/optimizer_scan.py", "no_agent": true, "context_from": null, "schedule": {"kind": "cron", "expr": "*/30 * * * *", "display": "*/30 * * * *"}, "schedule_display": "*/30 * * * *", "repeat": {"times": null, "completed": 5}, "enabled": true, "state": "scheduled", "paused_at": null, "paused_reason": null, "created_at": "2026-12-11T11:32:02.045603+00:00", "next_run_at": "2026-12-12T11:30:00+00:00", "last_run_at": "2026-12-12T11:02:11.914384+00:00", "last_status": "error", "last_error": "Script not found: /root/.hermes/profiles/xendeep/scripts/python3 /root/.hermes/profiles/optimizer/scripts/optimizer_scan.py", "last_delivery_error": null, "deliver": "telegram:6846685643", "origin": null, "enabled_toolsets": null, "workdir": "/root/.hermes/profiles/optimizer", "fire_claim": null}, {"id": "9f46f3f3efb3", "name": "optimizer-radical-scan", "prompt": "", "skills": [], "skill": null, "model": null, "provider": null, "provider_snapshot": null, "model_snapshot": null, "base_url": null, "script": "node /root/.hermes/profiles/optimizer/scripts/optimizer_radical.js", "no_agent": true, "context_from": null, "schedule": {"kind": "cron", "expr": "0 * * * *", "display": "0 * * * *"}, "schedule_display": "0 * * * *", "repeat": {"times": null, "completed": 3}, "enabled": true, "state": "scheduled", "paused_at": null, "paused_reason": null, "created_at": "2026-12-11T11:32:09.364134+00:00", "next_run_at": "2026-12-12T12:00:00+00:00", "last_run_at": "2026-12-12T11:02:13.345659+00:00", "last_status": "error", "last_error": "Script not found: /root/.hermes/profiles/xendeep/scripts/node /root/.hermes/profiles/optimizer/scripts/optimizer_radical.js", "last_delivery_error": null, "deliver": "telegram:6846685643", "origin": null, "enabled_toolsets": null, "workdir": "/root/.hermes/profiles/optimizer", "fire_claim": null}, {"id": "8f5ed5f2adc7", "name": "optimizer-nightly-sync", "prompt": "", "skills": [], "skill": null, "model": null, "provider": null, "provider_snapshot": null, "model_snapshot": null, "base_url": null, "script": "bash /root/.hermes/profiles/optimizer/scripts/optimizer_nightly_sync.sh", "no_agent": true, "context_from": null, "schedule": {"kind": "cron", "expr": "0 18 * * *", "display": "0 18 * * *"}, "schedule_display": "0 18 * * *", "repeat": {"times": null, "completed": 1}, "enabled": true, "state": "scheduled", "paused_at": null, "paused_reason": null, "created_at": "2026-12-11T11:32:16.960895+00:00", "next_run_at": "2026-12-12T18:00:00+00:00", "last_run_at": "2026-12-12T09:18:44.421007+00:00", "last_status": "error", "last_error": "Script not found: /root/.hermes/profiles/xendeep/scripts/bash /root/.hermes/profiles/optimizer/scripts/optimizer_nightly_sync.sh", "last_delivery_error": null, "deliver": "telegram:6846685643", "origin": null, "enabled_toolsets": null, "workdir": "/root/.hermes/profiles/optimizer", "fire_claim": null}, {"id": "8caa6eef7618", "name": "provider-health-scan", "prompt": "", "skills": [], "skill": null, "model": null, "provider": null, "provider_snapshot": null, "model_snapshot": null, "base_url": null, "script": "python3 /root/kanban_mods/provider_health.py", "no_agent": true, "context_from": null, "schedule": {"kind": "cron", "expr": "0 */6 * * *", "display": "0 */6 * * *"}, "schedule_display": "0 */6 * * *", "repeat": {"times": null, "completed": 1}, "enabled": true, "state": "scheduled", "paused_at": null, "paused_reason": null, "created_at": "2026-12-11T14:19:07.629435+00:00", "next_run_at": "2026-12-12T12:00:00+00:00", "last_run_at": "2026-12-12T09:18:45.195341+00:00", "last_status": "error", "last_error": "Script not found: /root/.hermes/profiles/xendeep/scripts/python3 /root/kanban_mods/provider_health.py", "last_delivery_error": null, "deliver": "local", "origin": null, "enabled_toolsets": null, "workdir": "/root", "fire_claim": null}, {"id": "a797a1a1f16d", "name": "quota-router-scan", "prompt": "", "skills": [], "skill": null, "model": null, "provider": null, "provider_snapshot": null, "model_snapshot": null, "base_url": null, "script": "python3 /root/kanban_mods/quota_router.py", "no_agent": true, "context_from": null, "schedule": {"kind": "cron", "expr": "0 */2 * * *", "display": "0 */2 * * *"}, "schedule_display": "0 */2 * * *", "repeat": {"times": null, "completed": 2}, "enabled": true, "state": "scheduled", "paused_at": null, "paused_reason": null, "created_at": "2026-12-11T14:50:44.330250+00:00", "next_run_at": "2026-12-12T12:00:00+00:00", "last_run_at": "2026-12-12T10:00:25.746057+00:00", "last_status": "error", "last_error": "Script not found: /root/.hermes/profiles/xendeep/scripts/python3 /root/kanban_mods/quota_router.py", "last_delivery_error": null, "deliver": "local", "origin": null, "enabled_toolsets": null, "workdir": "/root", "fire_claim": null}, {"id": "05e357527ac7", "name": "provider-quota-fill", "prompt": "", "skills": [], "skill": null, "model": null, "provider": null, "provider_snapshot": null, "model_snapshot": null, "base_url": null, "script": "python3 /root/kanban_mods/provider_quota_fill.py", "no_agent": true, "context_from": null, "schedule": {"kind": "cron", "expr": "*/30 * * * *", "display": "*/30 * * * *"}, "schedule_display": "*/30 * * * *", "repeat": {"times": null, "completed": 5}, "enabled": true, "state": "scheduled", "paused_at": null, "paused_reason": null, "created_at": "2026-12-11T15:08:50.991450+00:00", "next_run_at": "2026-12-12T11:30:00+00:00", "last_run_at": "2026-12-12T11:02:13.486959+00:00", "last_status": "error", "last_error": "Script not found: /root/.hermes/profiles/xendeep/scripts/python3 /root/kanban_mods/provider_quota_fill.py", "last_delivery_error": null, "deliver": "local", "origin": null, "enabled_toolsets": null, "workdir": "/root", "fire_claim": null}, {"id": "950aa0304df0", "name": "exhaustion-predictor", "prompt": "", "skills": [], "skill": null, "model": null, "provider": null, "provider_snapshot": null, "model_snapshot": null, "base_url": null, "script": "python3 /root/kanban_mods/exhaustion_predictor.py && python3 /root/kanban_mods/prewarm_fallback.py", "no_agent": true, "context_from": null, "schedule": {"kind": "cron", "expr": "0 */2 * * *", "display": "0 */2 * * *"}, "schedule_display": "0 */2 * * *", "repeat": {"times": null, "completed": 2}, "enabled": true, "state": "scheduled", "paused_at": null, "paused_reason": null, "created_at": "2026-12-11T15:11:38.551673+00:00", "next_run_at": "2026-12-12T12:00:00+00:00", "last_run_at": "2026-12-12T10:00:27.071473+00:00", "last_status": "error", "last_error": "Script not found: /root/.hermes/profiles/xendeep/scripts/python3 /root/kanban_mods/exhaustion_predictor.py && python3 /root/kanban_mods/prewarm_fallback.py", "last_delivery_error": null, "deliver": "local", "origin": null, "enabled_toolsets": null, "workdir": "/root", "fire_claim": null}]};
+
+/* ====================================================================
+   MODULE PATTERN: each module = object {id, el, data(), render()}
+   Dashboard controller renders all modules; add/remove = edit array.
+   ==================================================================== */
+const E = DATA;
+
+/* ---------- helpers ---------- */
+function el(tag, cls, html){ const n = document.createElement(tag); if(cls) n.className = cls; if(html!=null) n.innerHTML = html; return n; }
+function fmtTok(n){ if(n==null) return '—'; if(n>=1e9) return (n/1e9).toFixed(1)+'B'; if(n>=1e6) return (n/1e6).toFixed(1)+'M'; if(n>=1e3) return (n/1e3).toFixed(1)+'k'; return String(n); }
+function fmtPct(n){ return n==null ? '—' : n+'%'; }
+function trustBadge(rate){ if(rate==null) return '<span class="badge b-gray">?</span>'; if(rate<0.05) return '<span class="badge b-high">H</span>'; if(rate<0.15) return '<span class="badge b-medium">M</span>'; return '<span class="badge b-L">L</span>'; }
+function badge(cls, txt){ return '<span class="badge '+cls+'">'+txt+'</span>'; }
+function statusCls(s){ const m={live:'b-live',on:'b-on',healthy:'b-live',route:'b-live',ok:'b-ok',degraded:'b-degraded',exhausted:'b-exhausted',off:'b-exhausted',paused:'b-gray',blocked:'b-exhausted',running:'b-running',scheduled:'b-waiting',awaiting:'b-awaiting',inactive:'b-gray',parked:'b-parked',rejected:'b-rejected'}; return m[s]||'b-gray'; }
+function impactBadge(i){ const m={'high':'b-high','very high':'b-high','medium':'b-medium','low':'b-low'}; return m[i]||'b-gray'; }
+
+/* ====================================================================
+   M1: KPI STRIP
+   ==================================================================== */
+const M1_KPI = {
+  id:'mod-kpi',
+  data(){
+    const kpi = window.__swarmKpi || {};
+    const rq = E.quota_router.summary || {};
+    const pq = E.provider_quota;
+    let calls=0, tokens=0, err=0, ok=0;
+    (pq.entries||[]).forEach(e=>{ calls+=e.calls_24h||0; tokens+=e.tokens_total_24h||0; err+=e.err||0; ok+=e.ok||0; });
+    const errRate = (calls-err>0) ? (err/(calls-err+err))*100 : 0;
+    const activeCron = E.cron_jobs.filter(j=>j.enabled).length;
+    return {
+      providersHealthy: kpi.providers_healthy ?? null,
+      providersTotal: kpi.providers_total ?? null,
+      cronActive: kpi.cron_active ?? activeCron,
+      cronTotal: kpi.cron_total ?? E.cron_jobs.length,
+      gatewayLive: kpi.gateway_live ?? null,
+      gatewayPort: kpi.gateway_port ?? 20128,
+      calls, errRate, tokens,
+      routable: rq.routable, exhausted: rq.exhausted,
+      primary: rq.primary_recommendation
+    };
+  },
+  render(d){
+    const c = el('div');
+    c.appendChild(el('h2','', '<span>KPI Strip</span><span class="asof">live: /api/swarm</span>'));
+    const grid = el('div','kpis');
+    const put=(v,l,cls)=>{ const k=el('div','kpi '+(cls||'')); k.appendChild(el('div','v',v)); k.appendChild(el('div','l',l)); grid.appendChild(k); };
+    put((d.providersHealthy??'–')+' / '+(d.providersTotal??'–'),'providers healthy','ok');
+    put(d.calls.toLocaleString(),'calls 24h');
+    put(d.errRate.toFixed(1)+'%','error rate', d.errRate>15?'bad':(d.errRate>5?'warn':'ok'));
+    put(fmtTok(d.tokens),'tokens 24h');
+    put(d.cronActive+' / '+d.cronTotal,'cron active');
+    put(d.gatewayLive==null?'–':(d.gatewayLive?'LIVE':'STOPPED'), 'gateway :'+d.gatewayPort, d.gatewayLive?'ok':(d.gatewayLive===false?'bad':''));
+    c.appendChild(grid);
+    c.appendChild(el('div','note','Router summary: <span class="mono">'+d.routable+' routable · '+d.exhausted+' exhausted</span> · primary recommendation: <b>'+ (d.primary||'—') +'</b>'));
+    document.getElementById(this.id).appendChild(c);
+  }
+};
+
+/* ====================================================================
+   M2: PROVIDER / MODEL LIST
+   ==================================================================== */
+const M2_PROVIDERS = {
+  id:'mod-providers',
+  filters:{provider:'',status:'',search:''},
+  data(){
+    const entries = E.provider_quota.entries||[];
+    // attach live status from swarm providers[] if present
+    const liveMap = {}; (window.__swarmProviders||[]).forEach(p=>{ liveMap[p.name]=p; });
+    return entries.map(e=>{
+      const live = liveMap[e.provider]||{};
+      const status = live.status || (e.error_rate>0.15?'degraded':'healthy');
+      const latency = live.last_ms!=null ? live.last_ms : null;
+      const trust = e.error_rate<0.05?'H':(e.error_rate<0.15?'M':'L');
+      return {...e, status, latency, trust,
+        calls: live.calls ?? e.calls_24h,
+        tokens: live.last_ms!=null ? (live.calls??e.calls_24h) : null };
+    });
+  },
+  render(rows){
+    const c = el('div');
+    const f=this.filters;
+    c.appendChild(el('h2','', '<span>Provider / Model List</span><span class="asof">embedded snapshot · live overlay</span>'));
+    const filters = el('div','filters');
+    const provs=[...new Set(rows.map(r=>r.provider))].sort();
+    const selP=el('select'); selP.innerHTML='<option value="">all providers</option>'+provs.map(p=>'<option value="'+p+'"'+(f.provider===p?' selected':'')+'>'+p+'</option>').join('');
+    const selS=el('select'); selS.innerHTML=['','healthy','degraded'].map(s=>'<option value="'+s+'"'+(f.status===s?' selected':'')+'>'+(s||'all status')+'</option>').join('');
+    const inp=el('input'); inp.placeholder='filter model…'; inp.value=f.search;
+    const clear=el('button','','reset');
+    [selP,selS,inp,clear].forEach(x=>filters.appendChild(x));
+    const apply=()=>{ f.provider=selP.value; f.status=selS.value; f.search=inp.value.toLowerCase(); paint(); };
+    selP.onchange=apply; selS.onchange=apply; inp.oninput=apply;
+    clear.onclick=()=>{ f.provider='';f.status='';f.search=''; selP.value='';selS.value='';inp.value=''; paint(); };
+    c.appendChild(filters);
+    const paint=()=>{
+      const body=c.querySelector('.tablewrap'); if(body) body.remove();
+      const filtered=rows.filter(r=>(!f.provider||r.provider===f.provider)&&(!f.status||r.status===f.status)&&(!f.search||(r.model||'').toLowerCase().includes(f.search)));
+      const t=el('table');
+      t.innerHTML='<thead><tr><th>provider</th><th>model</th><th>status</th><th>trust</th><th class="num">calls 24h</th><th class="num">tokens 24h</th><th class="num">err rate</th><th class="num">lat ms</th></tr></thead>';
+      const tb=el('tbody');
+      filtered.forEach(r=>{
+        const tr=el('tr');
+        tr.innerHTML='<td class="mono">'+r.provider+'</td><td class="mono">'+(r.model||'—')+'</td><td>'+badge(statusCls(r.status),r.status)+'</td><td>'+trustBadge(r.error_rate)+'</td><td class="num">'+(r.calls_24h??'—').toLocaleString()+'</td><td class="num">'+fmtTok(r.tokens_total_24h)+'</td><td class="num"'+(r.error_rate>0.1?' style="color:var(--red);font-weight:700"':'')+'>'+ (r.error_rate==null?'—':(r.error_rate*100).toFixed(1)+'%') +'</td><td class="num">'+(r.latency??'—')+'</td>';
+        tb.appendChild(tr);
+      });
+      t.appendChild(tb);
+      const tw=el('div','tablewrap'); tw.appendChild(t);
+      c.appendChild(tw);
+      const nb=c.querySelector('.note'); if(nb) nb.remove();
+      c.appendChild(el('div','note','showing '+filtered.length+' / '+rows.length+' model rows · trust: H <5% · M <15% · L ≥15% error_rate'));
+    };
+    paint();
+    document.getElementById(this.id).appendChild(c);
+  }
+};
+
+/* ====================================================================
+   M3: TOKEN MANAGEMENT / COST
+   ==================================================================== */
+const M3_TOKENS = {
+  id:'mod-tokens',
+  data(){
+    // tokens per model (aggregate by model across providers)
+    const byModel={};
+    (E.provider_quota.entries||[]).forEach(e=>{
+      const k=(e.model||'?')+' @ '+e.provider;
+      byModel[k]=(byModel[k]||0)+(e.tokens_total_24h||0);
+    });
+    const models=Object.entries(byModel).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]).slice(0,12);
+    const maxTok=models.length?models[0][1]:1;
+    const exMap={}; (E.exhaustion.providers||[]).forEach(p=>exMap[p.provider]=p);
+    const rq=E.quota_router;
+    // exhaustion warnings: exhausted or predicted < 2h from snapshot
+    const nowMs = Date.now();
+    const snapMs = Date.parse(E.exhaustion.summary?.now) || 0;
+    const preds=(E.exhaustion.providers||[]).filter(p=>p.predicted_exhausted_at && p.predicted_exhausted_at<nowMs+2*3600*1000);
+    const warns=[...preds];
+    (E.exhaustion.providers||[]).forEach(p=>{ if(p.is_exhausted && !warns.find(w=>w.provider===p.provider)) warns.push(p); });
+    return {models, maxTok, exMap, rq, warns, summary:rq.summary||{}};
+  },
+  render(d){
+    const c=el('div');
+    c.appendChild(el('h2','', '<span>Token Mgmt / Cost</span><span class="asof">exhaustion snapshot embedded</span>'));
+    const sc=el('div','summary-cards');
+    [['total',d.summary.total_providers],['routable',d.summary.routable],['exhausted',d.summary.exhausted],['avoid',d.summary.avoid],['inactive',d.summary.inactive]].forEach(([k,v])=>{
+      const kpi=el('div','kpi '+(k==='exhausted'&&v>0?'warn':k==='routable'?'ok':''));
+      kpi.innerHTML='<div class="v">'+(v??'—')+'</div><div class="l">'+k+'</div>';
+      sc.appendChild(kpi);
+    });
+    // primary recommendation
+    sc.style.gridTemplateColumns='repeat(6,1fr)';
+    sc.appendChild(el('div','kpi ok','<div class="v">'+(d.summary.primary_recommendation||'—')+'</div><div class="l">primary rec</div>'));
+    c.appendChild(sc);
+
+    // bar chart tokens per model
+    c.appendChild(el('h2','','tokens per model (24h)'));
+    const bars=el('div');
+    d.models.forEach(([k,v])=>{
+      const pct=Math.max(2, v/d.maxTok*100);
+      bars.appendChild(el('div','bar-row','<div class="lbl">'+k+'</div><div class="bar-track"><div class="bar-fill" style="width:'+pct+'%"></div></div><div class="val">'+fmtTok(v)+'</div>'));
+    });
+    c.appendChild(bars);
+
+    // budget table per provider
+    c.appendChild(el('h2','','budget / exhaustion per provider'));
+    const t=el('table');
+    t.innerHTML='<thead><tr><th>provider</th><th class="num">tokens 24h</th><th class="num">rate/hr</th><th class="num">remaining</th><th>state</th><th>predicted exhaustion</th></tr></thead>';
+    const tb=el('tbody');
+    (E.exhaustion.providers||[]).slice().sort((a,b)=>(b.is_exhausted?1:0)-(a.is_exhausted?1:0)).forEach(p=>{
+      const tr=el('tr');
+      const pred=p.predicted_exhausted_at? new Date(p.predicted_exhausted_at).toISOString().slice(0,16).replace('T',' ')+' UTC':'—';
+      tr.innerHTML='<td class="mono">'+p.provider+'</td><td class="num">'+fmtTok(p.tokens_used_24h)+'</td><td class="num">'+fmtTok(p.usage_rate_per_hour||0)+'</td><td class="num">'+fmtPct(p.remaining_pct)+'</td><td>'+(p.is_exhausted?badge('b-exhausted','exhausted'):(p.pre_warm?badge('b-awaiting','pre-warm'):badge('b-on','ok')))+'</td><td class="mono"'+(p.is_exhausted?' style="color:var(--red)"':'')+'>'+pred+'</td>';
+      tb.appendChild(tr);
+    });
+    t.appendChild(tb); c.appendChild(t);
+
+    // warnings
+    if(d.warns.length){
+      const w=el('div','warn-box');
+      w.innerHTML='<b>⚠ Exhaustion warning</b> (predicted < 2h from snapshot or already exhausted): '
+        + d.warns.map(p=>'<span class="mono">'+p.provider+'</span> ('+(p.is_exhausted?'exhausted':'pre-warm '+fmtPct(p.remaining_pct))+')').join(' · ');
+      c.appendChild(w);
+    }
+    c.appendChild(el('div','note','route scores: '+(E.quota_router.providers||[]).map(p=>p.provider+'<sup>'+p.rank+'</sup> ('+p.route_score+')').join(', ')));
+    document.getElementById(this.id).appendChild(c);
+  }
+};
+
+/* ====================================================================
+   M4: BRAINSTORM PIPELINE (IDE-PLAN)
+   ==================================================================== */
+const M4_PIPELINE = {
+  id:'mod-pipeline',
+  cols:['discovered','active','planned','implemented','rejected'],
+  filter:{impact:'',status:''},
+  data(){
+    const p=E.ide_plan||{};
+    const map={discovered:p.discovered||[], active:p.active||[], planned:p.planned||[], implemented:p.implemented||[], rejected:(p.rejected||[]).concat(p.parked||[])};
+    // normalize card fields
+    const norm=(list,status)=>list.map((it,i)=>({id:it.id||status+'-'+(i+1), title:it.title||'—', desc:it.notes||it.description||'', impact:it.impact||it.priority||'', effort:it.effort||'', status, implemented_at:it.implemented_at||'', note:it.note||''}));
+    return { discovered:norm(map.discovered,'discovered'), active:norm(map.active,'active'), planned:norm(map.planned,'planned'), implemented:norm(map.implemented,'implemented'), rejected:norm(map.rejected,'rejected') };
+  },
+  render(rows){
+    const c=el('div');
+    c.appendChild(el('h2','', '<span>Brainstorm Pipeline · IDE-PLAN</span><span class="asof">'+(E.ide_plan.generated_at||'')+'</span>'));
+    const f=this.filter;
+    const filters=el('div','filters');
+    const selI=el('select'); selI.innerHTML=['','high','medium','low'].map(i=>'<option value="'+i+'"'+(f.impact===i?' selected':'')+'>'+(i||'all impact')+'</option>').join('');
+    const selS=el('select'); selS.innerHTML=['','discovered','active','planned','implemented','rejected'].map(s=>'<option value="'+s+'"'+(f.status===s?' selected':'')+'>'+(s||'all columns')+'</option>').join('');
+    filters.appendChild(selI); filters.appendChild(selS); c.appendChild(filters);
+    selI.onchange=()=>{f.impact=selI.value; repaint();};
+    selS.onchange=()=>{f.status=selS.value; repaint();};
+
+    const pipe=el('div','pipe');
+    const all={discovered:rows.discovered,active:rows.active,planned:rows.planned,implemented:rows.implemented,rejected:rows.rejected};
+    const colNames={discovered:'discovered',active:'active',planned:'planned',implemented:'done',rejected:'rejected/parked'};
+    Object.keys(all).forEach(key=>{
+      const col=el('div','pipecol');
+      const cards=all[key].filter(it=>(!f.impact||it.impact===f.impact)&&(!f.status||key===f.status));
+      col.appendChild(el('h3','',colNames[key]+'<span class="cnt">'+all[key].length+'</span>'));
+      if(cards.length===0) col.appendChild(el('div','note','(empty'+(f.impact?' — filtered':'')+')'));
+      cards.forEach(it=>{
+        const card=el('div','card');
+        card.innerHTML='<div class="t">'+it.title+'</div>'
+          +(it.impact?'<div class="meta"><span class="badge '+impactBadge(it.impact)+'">'+it.impact+'</span>'+(it.effort?'<span class="badge b-gray">'+it.effort+'</span>':'')+'</div>':'')
+          +(it.implemented_at?'<div class="meta mono">'+it.implemented_at.slice(0,10)+'</div>':'')
+          +((it.desc||it.note)?'<div class="note">'+(it.desc||it.note).slice(0,140)+( (it.desc||it.note).length>140?'…':'')+'</div>':'');
+        card.title=it.desc||it.note||'';
+        col.appendChild(card);
+      });
+      pipe.appendChild(col);
+    });
+    c.appendChild(pipe);
+
+    // progress by status
+    const total=Object.values(all).reduce((a,l)=>a+l.length,0)||1;
+    const done=all.implemented.length;
+    const prog=el('div','prog');
+    prog.innerHTML='<div class="f" style="width:'+(done/total*100).toFixed(1)+'%"></div>';
+    c.appendChild(prog);
+    c.appendChild(el('div','note','implementation progress: '+done+' / '+total+' ('+(done/total*100).toFixed(0)+'%) · click card for full text · new ideas: form below'));
+
+    // add-idea form (localStorage + console note per brief)
+    const form=el('form');
+    form.style.marginTop='8px';
+    form.innerHTML='<div class="filters" style="margin-bottom:0">'
+      +'<input id="ni-title" placeholder="judul ide" style="min-width:180px">'
+      +'<input id="ni-desc" placeholder="deskripsi" style="min-width:220px">'
+      +'<select id="ni-impact"><option>high</option><option selected>medium</option><option>low</option></select>'
+      +'<select id="ni-effort"><option selected>S</option><option>M</option><option>L</option></select>'
+      +'<button type="submit">+ simpan ide</button></div>';
+    form.onsubmit=(ev)=>{
+      ev.preventDefault();
+      const item={id:'L-'+Date.now().toString(36), title:form.querySelector('#ni-title').value.trim(), description:form.querySelector('#ni-desc').value.trim(), impact:form.querySelector('#ni-impact').value, effort:form.querySelector('#ni-effort').value, status:'discovered', source:'dashboard form '+new Date().toISOString()};
+      if(!item.title) return;
+      try{ const arr=JSON.parse(localStorage.getItem('bx_ideas')||'[]'); arr.push(item); localStorage.setItem('bx_ideas',JSON.stringify(arr)); }catch(_){}
+      console.log('[brainstorm-dashboard] new idea saved (localStorage bx_ideas) — IDE-PLAN.json update via generator:', JSON.stringify(item,null,2));
+      all.discovered.unshift(item);
+      repaint();
+    };
+    c.appendChild(form);
+
+    function repaint(){
+      const old=c.querySelector('.pipe'); if(old) old.remove();
+      const p2=el('div','pipe');
+      Object.keys(all).forEach(key=>{
+        const col=el('div','pipecol');
+        const cards=all[key].filter(it=>(!f.impact||it.impact===f.impact)&&(!f.status||key===f.status));
+        col.appendChild(el('h3','',colNames[key]+'<span class="cnt">'+all[key].length+'</span>'));
+        if(cards.length===0) col.appendChild(el('div','note','(empty'+(f.impact?' — filtered':'')+')'));
+        cards.forEach(it=>{
+          const card=el('div','card');
+          card.innerHTML='<div class="t">'+it.title+'</div>'
+            +(it.impact?'<div class="meta"><span class="badge '+impactBadge(it.impact)+'">'+it.impact+'</span>'+(it.effort?'<span class="badge b-gray">'+it.effort+'</span>':'')+'</div>':'')
+            +((it.desc||it.note)?'<div class="note">'+(it.desc||it.note).slice(0,140)+( (it.desc||it.note).length>140?'…':'')+'</div>':'');
+          card.title=it.desc||it.note||'';
+          col.appendChild(card);
+        });
+        p2.appendChild(col);
+      });
+      const noteEl=c.querySelector('.note');
+      c.insertBefore(p2, c.querySelector('form'));
+      // restore progress note
+    }
+    document.getElementById(this.id).appendChild(c);
+  }
+};
+
+/* ====================================================================
+   M5: CRON / ROUTINES
+   ==================================================================== */
+const M5_CRON = {
+  id:'mod-cron',
+  filter:{provider:'',status:''},
+  data(){
+    const jobs=E.cron_jobs||[];
+    const enriched=jobs.map(j=>({
+      name:j.name, model:j.model||'—', provider:j.provider||'—',
+      skills:(j.skills&&j.skills.length)?j.skills.join(', '):'—',
+      enabled:!!j.enabled, status:j.enabled?'active':'paused',
+      last_run:j.last_run_at||'—', next_run:j.next_run_at||'—', state:j.state||''
+    }));
+    const active=enriched.filter(j=>j.status==='active').length;
+    return {rows:enriched, active, paused:enriched.length-active};
+  },
+  render(d){
+    const c=el('div');
+    c.appendChild(el('h2','', '<span>Cron / Routines</span><span class="asof">'+d.active+' active · '+d.paused+' paused</span>'));
+    const f=this.filter;
+    const filters=el('div','filters');
+    const provs=[...new Set(d.rows.map(r=>r.provider))].filter(p=>p!=='—').sort();
+    const selP=el('select'); selP.innerHTML='<option value="">all providers</option>'+provs.map(p=>'<option value="'+p+'"'+(f.provider===p?' selected':'')+'>'+p+'</option>').join('');
+    const selS=el('select'); selS.innerHTML=['','active','paused'].map(s=>'<option value="'+s+'"'+(f.status===s?' selected':'')+'>'+(s||'all status')+'</option>').join('');
+    selP.onchange=()=>{f.provider=selP.value;paint();}; selS.onchange=()=>{f.status=selS.value;paint();};
+    filters.appendChild(selP); filters.appendChild(selS); c.appendChild(filters);
+    const paint=()=>{
+      const old=c.querySelector('.tablewrap'); if(old) old.remove();
+      const rows=d.rows.filter(r=>(!f.provider||r.provider===f.provider)&&(!f.status||r.status===f.status));
+      const t=el('table');
+      t.innerHTML='<thead><tr><th>name</th><th>model</th><th>provider</th><th>skills</th><th>status</th><th>last run</th><th>next run</th></tr></thead>';
+      const tb=el('tbody');
+      rows.forEach(r=>{
+        const tr=el('tr');
+        tr.innerHTML='<td class="mono">'+r.name+'</td><td class="mono">'+r.model+'</td><td class="mono">'+r.provider+'</td><td class="mono" style="max-width:220px;overflow:hidden;text-overflow:ellipsis" title="'+r.skills+'">'+r.skills+'</td><td>'+badge(r.status==='active'?'b-live':'b-paused',r.status)+'</td><td class="mono">'+(r.last_run!=='—'?r.last_run.slice(0,16).replace('T',' '):'—')+'</td><td class="mono">'+(r.next_run!=='—'?r.next_run.slice(0,16).replace('T',' '):'—')+'</td>';
+        tb.appendChild(tr);
+      });
+      t.appendChild(tb);
+      const tw=el('div','tablewrap'); tw.appendChild(t); c.appendChild(tw);
+    };
+    paint();
+    document.getElementById(this.id).appendChild(c);
+  }
+};
+
+/* ====================================================================
+   M6: ORG CHART / TEAM
+   ==================================================================== */
+const M6_ORG = {
+  id:'mod-org',
+  PROFILES:['xendeep','tike','zork','kurasi','swarm-dash','riset','rezer','novel'],
+  data(){
+    const agents=window.__swarmAgents||[];
+    const profiles=agents.filter(a=>a.type==='profile'||a.type==='worker'||a.type==='gateway');
+    const cards=this.PROFILES.map(p=>{
+      const a=agents.find(x=>x.name===p || x.id===p || (x.name||'').toLowerCase().includes(p));
+      return {name:p, found:!!a, status:a? (a.status==='live'||a.status==='on'?'live':'off'):'—', detail:a?(a.model||a.sched||''):'', last:a? (a.last_activity||a.last||'') : ''};
+    });
+    const liveCount=agents.filter(a=>a.status==='live'||a.status==='on').length;
+    return {cards, agentCount:agents.length, liveCount};
+  },
+  render(d){
+    const c=el('div');
+    c.appendChild(el('h2','', '<span>Org / Team</span><span class="asof">'+d.liveCount+'/'+d.agentCount+' live · /api/swarm agents[]</span>'));
+    const g=el('div','orggrid');
+    d.cards.forEach(card=>{
+      const n=el('div','orgcard');
+      n.innerHTML='<div class="name">'+card.name+'</div><div class="m">'+(card.found?card.detail||'profile':'not in /api/swarm agents[]')+'</div><div class="st">'+(card.found? badge(statusCls(card.status),card.status): badge('b-gray','?'))+'</div>';
+      g.appendChild(n);
+    });
+    c.appendChild(g);
+    if(d.agentCount){
+      const t=el('table');
+      t.innerHTML='<thead><tr><th>id</th><th>name</th><th>type</th><th>status</th><th>sched</th></tr></thead>';
+      const tb=el('tbody');
+      window.__swarmAgents.forEach(a=>{
+        const tr=el('tr');
+        tr.innerHTML='<td class="mono">'+(a.id||'—')+'</td><td>'+a.name+'</td><td class="mono">'+(a.type||'—')+'</td><td>'+badge(statusCls(a.status),a.status)+'</td><td class="mono">'+(a.sched||'—')+'</td>';
+        tb.appendChild(tr);
+      });
+      t.appendChild(tb); c.appendChild(t);
+    } else {
+      c.appendChild(el('div','note','/api/swarm tidak tersedia (offline) — agent map kosong'));
+    }
+    document.getElementById(this.id).appendChild(c);
+  }
+};
+
+/* ====================================================================
+   M7: ACTIVITY / EVENTS LOG
+   ==================================================================== */
+const M7_ACTIVITY = {
+  id:'mod-activity',
+  filter:{severity:'',provider:''},
+  data(){
+    const items=[];
+    // 1) stream events
+    (window.__swarmStream||[]).forEach(ev=>{
+      items.push({ts:ev.ts||'', src:ev.src||'stream', text:ev.text||'', severity:ev.src==='error'?'error':'info', provider:''});
+    });
+    // 2) error log from provider entries (err > 0)
+    (E.provider_quota.entries||[]).filter(e=>(e.err||0)>0).forEach(e=>{
+      items.push({ts:E.provider_quota.generated_at||'', src:e.provider, text:'err='+e.err+' calls, error_rate='+(e.error_rate*100).toFixed(1)+'%', severity:'error', provider:e.provider});
+    });
+    // 3) state changes from exhaustion report
+    (E.exhaustion.providers||[]).filter(p=>p.is_exhausted||p.pre_warm).forEach(p=>{
+      items.push({ts:E.exhaustion.summary?.now||'', src:p.provider, text:p.is_exhausted?'state: EXHAUSTED ('+(p.basis||'')+')':'state: pre-warm required (remaining '+(p.remaining_pct||0)+'%)', severity:p.is_exhausted?'error':'warn', provider:p.provider});
+    });
+    items.sort((a,b)=>(a.severity==='error'?0:1)-(b.severity==='error'?0:1));
+    return items;
+  },
+  render(items){
+    const c=el('div');
+    c.appendChild(el('h2','', '<span>Activity / Events</span><span class="asof">'+items.length+' items</span>'));
+    const f=this.filter;
+    const filters=el('div','filters');
+    const selS=el('select'); selS.innerHTML=['','error','warn','info'].map(s=>'<option value="'+s+'"'+(f.severity===s?' selected':'')+'>'+(s||'all severity')+'</option>').join('');
+    selS.onchange=()=>{f.severity=selS.value;paint();};
+    filters.appendChild(selS); c.appendChild(filters);
+    const paint=()=>{
+      const old=c.querySelector('.log'); if(old) old.remove();
+      const rows=items.filter(i=>!f.severity||i.severity===f.severity);
+      const lg=el('div','log');
+      rows.slice(0,60).forEach(i=>{
+        const d=el('div','item'+(i.severity==='error'?' err':''));
+        d.innerHTML='<span class="ts">'+i.ts+'</span><span class="src">['+(i.src||'—')+']</span><span class="txt">'+i.text+'</span>';
+        lg.appendChild(d);
+      });
+      c.appendChild(lg);
+    };
+    paint();
+    document.getElementById(this.id).appendChild(c);
+  }
+};
+
+/* ====================================================================
+   DASHBOARD CONTROLLER
+   ==================================================================== */
+const modules=[M1_KPI, M2_PROVIDERS, M3_TOKENS, M4_PIPELINE, M5_CRON, M6_ORG, M7_ACTIVITY];
+
+async function loadSwarm(){
+  // live overlay: board :8081 /api/swarm; also try relative (if served through board)
+  const urls=['http://localhost:8081/api/swarm','/api/swarm'];
+  const dot=document.getElementById('swarm-dot');
+  const status=document.getElementById('swarm-status');
+  for(const u of urls){
+    try{
+      const r=await fetch(u,{cache:'no-store'});
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      const j=await r.json();
+      window.__swarmKpi=j.kpi||{};
+      window.__swarmProviders=j.providers||[];
+      window.__swarmAgents=j.agents||[];
+      window.__swarmStream=j.stream||[];
+      window.__swarmActiveTasks=j.active_tasks||[];
+      window.__swarmVideo=j.video_render||null;
+      if(j.kpi && j.kpi.gateway_live!==undefined){
+        dot.className='dot '+(j.kpi.gateway_live?'live':'');
+        status.innerHTML='<span class="dot '+(j.kpi.gateway_live?'live':'')+'"></span> /api/swarm: LIVE · gateway '+(j.kpi.gateway_live?'up':'down')+':'+(j.kpi.gateway_port||'—')+' · '+new Date().toLocaleTimeString();
+      } else {
+        dot.className='dot live'; status.innerHTML='<span class="dot live"></span> /api/swarm: LIVE · '+new Date().toLocaleTimeString();
+      }
+      return true;
+    }catch(_){ /* try next url */ }
+  }
+  dot.className='dot';
+  status.innerHTML='<span class="dot"></span> /api/swarm: OFFLINE — menampilkan data embedded (as of '+DATA.provider_quota.generated_at+')';
+  return false;
+}
+
+async function renderAll(){
+  await loadSwarm();
+  modules.forEach(m=>{
+    const holder=document.getElementById(m.id);
+    if(!holder) return;
+    holder.innerHTML='';
+    try{
+      if(m.id==='mod-providers') m.render(m.data());
+      else m.render(m.data());
+    }catch(err){
+      holder.appendChild(el('div','warn-box','module '+m.id+' gagal render: '+err.message));
+      console.error('[brainstorm-dashboard]', m.id, err);
+    }
+  });
+}
+
+renderAll();
+// auto refresh live overlay every 60s
+setInterval(renderAll, 60000);
+</script>
+</body>
+</html>
